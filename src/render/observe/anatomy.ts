@@ -105,7 +105,8 @@ export function rig({ pixels, kind, id, look }: Awaited<ReturnType<typeof pigmen
     }
   }
   let phase = 0;
-  function frameAt(t: number, dt: number, speed: number, yaw: number, beat?: number) {
+  /** `still` draws the animal straight and side on, as the texture for a strip that is bent live. */
+  function frameAt(t: number, dt: number, speed: number, yaw: number, beat?: number, still = false) {
     const sn = Math.sin(yaw),
       cs = Math.cos(yaw);
     const breath = Math.sin(t * (fish ? 5.6 : 3.4));
@@ -121,7 +122,7 @@ export function rig({ pixels, kind, id, look }: Awaited<ReturnType<typeof pigmen
       const u = i / n,
         tail = 1 - u,
         bend =
-          (fish ? 0.43 + speed * 0.46 : kind === 'gecko' ? 0.29 : kind === 'shrimp' ? 0.13 : 0) *
+          (still ? 0 : fish ? 0.43 + speed * 0.46 : kind === 'gecko' ? 0.29 : kind === 'shrimp' ? 0.13 : 0) *
           tail ** 2 *
           Math.sin(phase - 5 * tail);
       const ca = Math.cos(bend),

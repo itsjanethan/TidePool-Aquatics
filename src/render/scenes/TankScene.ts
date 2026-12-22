@@ -48,8 +48,9 @@ export class TankScene extends Phaser.Scene {
     // A tap that misses every sprite selects the nearest animal within about a fingertip (26 CSS px).
     this.input.on('pointerdown', (p: Phaser.Input.Pointer, over: Phaser.GameObjects.GameObject[]) => {
       if (over.length) return;
-      this.tankRenderer.selectNearest(p.worldX, p.worldY, (26 * view.k) / this.cameras.main.zoom);
+      if (!this.tankRenderer.selectNearest(p.worldX, p.worldY, (26 * view.k) / this.cameras.main.zoom)) this.tankRenderer.tapGlass(p.worldX, p.worldY);
     });
+    this.input.on('pointermove', (p: Phaser.Input.Pointer) => this.tankRenderer.attract(p.worldX, p.worldY));
     // Show any leftover food already in the water as settled pellets.
     this.overlay = new TankViewScreen(c, this);
     c.ui.push(this.overlay);

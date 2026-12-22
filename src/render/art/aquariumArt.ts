@@ -155,3 +155,52 @@ export function waterTexture(scene:Phaser.Scene,bg:string,sub:string,marine:bool
   tex.refresh();tex.setFilter(0);
   return key;
 }
+
+/**
+ * A photographic bed for enclosures: soil or desert sand under a gently uneven
+ * top edge. `top(x)` is the height of the ground from the top of the texture.
+ */
+export function landBedTexture(scene:Phaser.Scene,key:string,sub:string,w:number,h:number,top:(x:number)=>number){
+  if(scene.textures.exists(key))return key;
+  const bed=atlas.get(beds);
+  if(!bed)return;
+  const tex=scene.textures.createCanvas(key,w,h)!;
+  const c=tex.getContext();
+  const desert=sub==='desert_clay'||sub==='sand';
+  const edge=(dy:number)=>{
+    c.beginPath();c.moveTo(0,h);
+    for(let x=0;x<=w;x+=6)c.lineTo(x,top(x)+dy+0.8*Math.sin(x*0.09)+0.6*Math.sin(x*0.31));
+    c.lineTo(w,h);c.closePath();
+  };
+  c.save();edge(0);c.clip();
+  c.imageSmoothingQuality='high';
+  c.drawImage(bed,0,256*(desert?1:sub==='gravel'||sub==='fine_gravel'?0:sub==='river_pebbles'?3:2)+30,1536,220,0,0,w,h);
+  c.globalCompositeOperation='multiply';
+  c.fillStyle=desert?'#e8a468':'#d8b494';c.fillRect(0,0,w,h);
+  c.globalCompositeOperation='source-over';
+  const g=c.createLinearGradient(0,0,0,h);
+  g.addColorStop(0,'rgba(255,236,200,.10)');g.addColorStop(.35,'rgba(0,0,0,0)');g.addColorStop(1,'rgba(6,4,2,.62)');
+  c.fillStyle=g;c.fillRect(0,0,w,h);
+  c.restore();
+  // A thin lit rim where the ground catches the lamp.
+  c.globalCompositeOperation='source-atop';
+  c.strokeStyle=desert?'rgba(255,214,158,.3)':'rgba(206,178,138,.18)';c.lineWidth=5;
+  c.beginPath();
+  for(let x=-4;x<=w+4;x+=6)c.lineTo(x,top(x)+2+0.8*Math.sin(x*0.09)+0.6*Math.sin(x*0.31));
+  c.stroke();
+  c.globalCompositeOperation='source-over';
+  tex.refresh();tex.setFilter(0);
+  return key;
+}
+
+/** A soft round glow (basking spot, lamp spill). */
+export function glowTexture(scene:Phaser.Scene){
+  const key='tank:glow';
+  if(!scene.textures.exists(key)){
+    const tex=scene.textures.createCanvas(key,128,128)!;
+    const c=tex.getContext(),g=c.createRadialGradient(64,64,0,64,64,64);
+    g.addColorStop(0,'rgba(255,255,255,1)');g.addColorStop(.4,'rgba(255,255,255,.42)');g.addColorStop(1,'rgba(255,255,255,0)');
+    c.fillStyle=g;c.fillRect(0,0,128,128);tex.refresh();tex.setFilter(0);
+  }
+  return key;
+}

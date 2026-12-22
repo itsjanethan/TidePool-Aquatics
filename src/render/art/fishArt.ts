@@ -154,11 +154,20 @@ import { lookKey } from '../observe/looks';
 import { rig } from '../observe/anatomy';
 import type { FishEntity } from '../../sim/types';
 type LiveJob={texture?:Awaited<ReturnType<typeof pigment>>;error?:boolean};
+
+/** Most texels across one animal's body when it is drawn on a live strip. */
+const STILL_MAX=520;
 const loading=new Map<string,LiveJob>();
 
-export function liveTexture(scene: Phaser.Scene,f:FishEntity,length:number,critter=false):FishTex|null|undefined{
-  const L=Math.min(278,quantiseLength(length));
-  const key='life:'+hashString(lookKey(f)).toString(36)+':'+L;
+/**
+ * The animal's own look as a texture. `still` paints one sharp, straight picture
+ * for a strip (see render/strip.ts), at more than twice the on-screen size so it
+ * stays crisp when the camera zooms in. Otherwise a flipbook sheet is painted.
+ * Returns null while it is being made and undefined if the art is unavailable.
+ */
+export function liveTexture(scene: Phaser.Scene,f:FishEntity,length:number,critter=false,still=false):FishTex|null|undefined{
+  const L=Math.min(still?420:278,quantiseLength(length));
+  const key=(still?'still:':'life:')+hashString(lookKey(f)).toString(36)+':'+L;
   const now=performance.now();
   const known=info.get(key);
   if(known&&scene.textures.exists(key)){
@@ -173,7 +182,7 @@ export function liveTexture(scene: Phaser.Scene,f:FishEntity,length:number,critt
     loading.set(key,request);
     // A single sheet fits the minimum 4096 px mobile WebGL limit, including
     // longer tail variants and transparent inter-frame gutters.
-    pigment(f,Math.min(242,Math.max(84,Math.round(L*1.48)))).then(texture=>{
+    pigment(f,still?Math.min(STILL_MAX,Math.max(150,Math.round(L*2.3))):Math.min(242,Math.max(84,Math.round(L*1.48)))).then(texture=>{
       request.texture=texture;
       setTimeout(()=>{if(loading.get(key)===request)loading.delete(key);},8000);
     }).catch(()=>{request.error=true;setTimeout(()=>loading.delete(key),30000);});
@@ -183,21 +192,22 @@ export function liveTexture(scene: Phaser.Scene,f:FishEntity,length:number,critt
   loading.delete(key);
   const shape=rig(job.texture);
   const size=shape.w/L;
-  const count=critter?4:SHEET_FRAMES;
+  const count=still?1:critter?4:SHEET_FRAMES;
   const width=shape.canvas.width, height=shape.canvas.height;
   const sheet=scene.textures.createCanvas(key,(width+1)*count,height)!;
   const c=sheet.getContext();
   for(let frame=0;frame<count;frame++){
     const phase=Math.PI*2*frame/(critter?count:SWIM_FRAMES);
     const yaw=critter?0.05*Math.sin(phase):frame<SWIM_FRAMES?0.16*Math.sin(phase):[0.58,0.98,1.34][frame-SWIM_FRAMES];
-    shape.frameAt(phase,0,0.46,yaw,phase);
+    if(still)shape.frameAt(0.6,0,0,0,0,true);
+    else shape.frameAt(phase,0,0.46,yaw,phase);
     c.drawImage(shape.canvas,frame*(width+1),0);
     sheet.add(String(frame),0,frame*(width+1),0,width,height);
   }
   shape.dispose();
   sheet.refresh();
   sheet.setFilter(Phaser.Textures.FilterMode.LINEAR);
-  const tex={key,width:width/size,height:height/size,bodyLen:L,detail:size};
+  const tex:FishTex={key,width:width/size,height:height/size,bodyLen:L,detail:size,frames:count};
   info.set(key,tex);
   lastUsed.set(key,now);
   spentThisFrame+=performance.now()-now;

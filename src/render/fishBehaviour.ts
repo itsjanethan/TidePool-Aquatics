@@ -5,10 +5,15 @@
  *
  * Movement is data-driven from SpeciesDef.behaviour and SpeciesDef.motion:
  * fish swim in bursts and glide (or paddle steadily), accelerate with
- * species inertia, turn through rendered yaw frames instead of flipping, keep
+ * species inertia, curve round when they turn instead of flipping, keep
  * personal space, school around a shared moving point, hover with sculling
  * fins, sift nose-down, cling to glass, and drift between depth planes.
- * Each individual gets small stable variations in speed and rhythm.
+ * Each individual gets small stable variations in speed and rhythm, and its own
+ * boldness: bold fish come to the glass and follow the player's pointer, shy
+ * ones keep their distance and bolt when the glass is tapped.
+ *
+ * With WebGL the body is a live strip (render/strip.ts, render/swim.ts). The
+ * Canvas renderer falls back to a sheet of painted frames.
  */
 import Phaser from 'phaser';
 import { clamp, lerp } from '../core/math';
@@ -19,8 +24,10 @@ import { isMature } from '../sim/fish';
 import { hashString, phenotypeOf } from '../sim/phenotype';
 import type { FishEntity } from '../sim/types';
 import { liveTexture, fishTexture, SWIM_FRAMES, touchFishTexture, TURN_FRAMES } from './art/fishArt';
+import { rgb, Strip, stripsAvailable } from './strip';
+import { newPose, SPINE, swimPose } from './swim';
 
-export type FishMode = 'cruise' | 'feed' | 'hide' | 'rest' | 'gulp' | 'chase' | 'flee' | 'court' | 'graze' | 'sift' | 'pause' | 'investigate' | 'dead';
+export type FishMode = 'cruise' | 'feed' | 'hide' | 'rest' | 'gulp' | 'chase' | 'flee' | 'court' | 'graze' | 'sift' | 'pause' | 'investigate' | 'greet' | 'dead';
 
 export interface Pellet {
   x: number;
@@ -67,6 +74,8 @@ export interface TankWorld {
   /** 0..1 light level at a point (canopy and floating-plant shade). */
   lightAt(x: number, y: number): number;
   onEat(agent: { fish: FishEntity }, pellet: Pellet): void;
+  /** Where the player's pointer or finger is over the glass, and for how many more seconds it interests the fish. */
+  visitor?: { x: number; y: number; t: number };
 }
 
 const DEFAULT_MOTION: Partial<Record<SpeciesDef['body']['shape'], SpeciesMotion>> = {
@@ -83,10 +92,17 @@ export function motionFor(sp: SpeciesDef): SpeciesMotion {
   return sp.motion ?? DEFAULT_MOTION[sp.body.shape] ?? DEFAULT_MOTION.slender!;
 }
 
+/** How far each body type swings its tail: eel-like loaches a lot, armoured plecos little. */
+const SWAY: Partial<Record<SpeciesDef['body']['shape'], number>> = { goldfish: 1.25, pleco: 0.75, catfish: 0.9, torpedo: 1.05, deep: 0.9 };
+
 export class FishAgent {
   readonly sp: SpeciesDef;
   readonly motion: SpeciesMotion;
   sprite: Phaser.GameObjects.Sprite;
+  /** The live, bending body (WebGL). The sprite then only takes taps. */
+  strip: Strip | null = null;
+  /** 0 shy .. 1 bold: fixed for life, from the fish's temperament. */
+  readonly boldness: number;
   x: number;
   y: number;
   vx = 0;
@@ -119,6 +135,15 @@ export class FishAgent {
   private turnDur = 0.4;
   private turnFlipped = false;
   private wantHold = 0;
+  private readonly pose = newPose();
+  /** Body yaw at rest and the turn in progress (radians, 0 = facing right). */
+  private yawFrom = 0;
+  private yawTo = 0;
+  private swimAmp = 0.15;
+  private fade = 0;
+  /** Texture width divided by body length. */
+  private overhang = 1.17;
+  private readonly live: boolean;
   private onGlass = false;
   private eatPause = 0;
 
@@ -128,6 +153,8 @@ export class FishAgent {
     const h = hashString(fish.id);
     const u = (k: number) => ((h >>> (k * 4)) % 1000) / 1000;
     this.ind = { speed: 0.88 + u(0) * 0.24, beat: 0.9 + u(1) * 0.2, glide: 0.8 + u(2) * 0.4, ox: (u(3) - 0.5) * 2, oy: (u(4) - 0.5) * 2 };
+    this.boldness = clamp(0.62 + fish.temperament * 0.45 - this.sp.behaviour.shyness * 0.5, 0, 1);
+    this.live = stripsAvailable(scene);
     this.z = rng.next();
     this.zTarget = this.z;
     this.x = rng.range(world.left + 30 * world.scale, world.right - 30 * world.scale);
@@ -139,6 +166,7 @@ export class FishAgent {
     this.sprite.setVisible(false);
     this.refreshTexture(world);
     this.heading = rng.chance(0.5) ? 1 : -1;
+    this.yawFrom = this.yawTo = this.heading > 0 ? 0 : Math.PI;
     this.pickTarget(world);
   }
 
@@ -147,7 +175,7 @@ export class FishAgent {
 
     // Fish are drawn a little larger than true scale so they read well on screen.
     const length = this.fish.sizeCm * world.pxPerCm * 1.87;
-    const sheet = liveTexture(this.scene,this.fish,length);
+    const sheet = liveTexture(this.scene, this.fish, length, false, this.live);
     const tex = sheet===undefined?fishTexture(this.scene,phenotypeOf(this.fish),length,force,world.detail??1):sheet;
     if (!tex) {
       this.appearanceT = 0; // keep asking every frame until painted
@@ -162,6 +190,18 @@ export class FishAgent {
       if (this.sprite.input) this.sprite.input.hitArea.setTo(tex.width*tex.detail*0.06,tex.height*tex.detail*0.08,tex.width*tex.detail*0.88,tex.height*tex.detail*0.84);
       this.height = tex.height;
       this.det = tex.detail;
+      if (this.live && sheet) {
+        this.overhang = tex.width / tex.bodyLen;
+        if (!this.strip) {
+          this.strip = new Strip(this.scene, tex.key, SPINE, 'x');
+          this.strip.rope.setAlpha(0);
+        } else this.strip.setTexture(tex.key);
+      } else if (this.strip) {
+        this.strip.destroy();
+        this.strip = null;
+      }
+      // The strip is what is seen; the sprite under it stays just visible enough to take taps.
+      this.sprite.setAlpha(this.strip ? 0.004 : 1);
     }
   }
 
@@ -220,6 +260,12 @@ export class FishAgent {
         this.ty = clamp(hs.y + rng.range(-hs.r, hs.r) * 0.4, world.surface + 10 * world.scale, world.floor - this.height * 0.4);
         this.zTarget = rng.chance(0.6) ? rng.range(0, 0.35) : this.zTarget; // tuck in behind
       }
+      return;
+    }
+    if (world.visitor && world.visitor.t > 0 && f.stress < 45 && rng.chance(this.boldness * 0.75)) {
+      this.mode = 'greet';
+      this.modeT = rng.range(2.5, 5);
+      this.zTarget = 1;
       return;
     }
     if (rng.chance(restChance)) {
@@ -297,7 +343,13 @@ export class FishAgent {
     this.pickTarget(world);
   }
 
-  flee(from: FishAgent, world: TankWorld): void {
+  /** Bolts away from a tap on the glass. */
+  startle(fromX: number, world: TankWorld): void {
+    this.flee({ x: fromX }, world);
+    this.zTarget = 0;
+  }
+
+  flee(from: Pick<FishAgent, 'x'>, world: TankWorld): void {
     if (!this.fish.alive) return;
     this.mode = 'flee';
     this.modeT = 1.2;
@@ -347,6 +399,12 @@ export class FishAgent {
       this.sprite.setFrame('0');
       this.sprite.setPosition(Math.round(this.x), Math.round(this.y));
       this.sprite.setDepth(19);
+      if (this.strip) {
+        // Belly up and still.
+        this.strip.destroy();
+        this.strip = null;
+        this.sprite.setAlpha(1).setScale(0.9 / this.det);
+      }
       return;
     }
 
@@ -449,6 +507,21 @@ export class FishAgent {
         arrive = 18 * S;
         if (Math.hypot(this.tx - this.x, this.ty - this.y) < 16 * S) hovering = true;
         break;
+      case 'greet': {
+        // Come to the front glass and hang about the player's finger.
+        const v = world.visitor;
+        if (!v || v.t <= 0) {
+          this.modeT = Math.min(this.modeT, 0.6);
+          break;
+        }
+        this.zTarget = 1;
+        this.tx = clamp(v.x + this.ind.ox * this.len * 0.8 - this.heading * this.len * 0.3, world.left + this.len * 0.6, world.right - this.len * 0.6);
+        this.ty = clamp(v.y + this.ind.oy * this.len * 0.45, world.surface + this.height * 0.5, world.floor - this.height * 0.4);
+        maxSpeed *= 1.15;
+        arrive = 40 * S;
+        if (Math.hypot(this.tx - this.x, this.ty - this.y) < 26 * S) hovering = true;
+        break;
+      }
       case 'sift':
         maxSpeed *= 0.7;
         pitchBias = 0.38; // nose down into the substrate
@@ -561,7 +634,10 @@ export class FishAgent {
       if (this.wantHold > 0.12 || urgent) {
         this.turnT = 0;
         this.turnFlipped = false;
-        this.turnDur = clamp((0.22 + 0.55 * (1 - m.turnRate)) * Math.sqrt(Math.max(0.5, this.len / (60 * S))), 0.18, 0.95) * (urgent ? 0.6 : 1);
+        // Curve round toward the viewer more often than away; carry on from the current yaw.
+        this.yawFrom = this.yawTo;
+        this.yawTo = this.yawFrom + (this.heading > 0 ? 1 : -1) * (rng.chance(0.68) ? 1 : -1) * Math.PI;
+        this.turnDur = clamp((0.22 + 0.55 * (1 - m.turnRate)) * Math.sqrt(Math.max(0.5, this.len / (60 * S))), 0.18, 0.95) * (urgent ? 0.6 : 1) * (this.live ? 1.35 : 1);
         this.wantHold = 0;
       }
     } else if (this.turnT < 0) this.wantHold = 0;
@@ -584,12 +660,12 @@ export class FishAgent {
       this.wag += dt * beat * SWIM_FRAMES;
       frame = Math.floor(this.wag) % SWIM_FRAMES;
     }
-    this.sprite.setFrame(String(frame));
+    if (!this.strip) this.sprite.setFrame(String(frame));
 
     // Depth plane: drift toward the target layer; nearer fish are larger and clearer.
     if (this.onGlass) this.zTarget = 0;
     this.z = lerp(this.z, this.zTarget, Math.min(1, dt * 0.3));
-    const depthScale = 0.8 + 0.2 * this.z;
+    const depthScale = 0.76 + 0.28 * this.z;
     this.sprite.scaleX = (this.heading * depthScale) / this.det;
     this.sprite.scaleY = depthScale / this.det;
 
@@ -616,9 +692,46 @@ export class FishAgent {
     this.sprite.setFlipY(false);
     this.sprite.setPosition(this.x, this.y);
     this.sprite.setDepth(10 + this.z * 9);
+    if (this.strip) this.drawBody(this.strip, dt, spd / Math.max(1, maxSpeed), hovering, urgent, depthScale, r / 255, g / 255, bl / 255);
+  }
+
+  /** Bends the live body: tail beat, curved turns, perspective, light from above. */
+  private drawBody(strip: Strip, dt: number, effort: number, hovering: boolean, urgent: boolean, scale: number, r: number, g: number, b: number): void {
+    const m = this.motion;
+    const turning = this.turnT >= 0;
+    // Tail-beat strength follows effort and dies away in a glide.
+    const want = turning ? 0.5 : this.bursting ? 0.24 + 0.42 * Math.min(1.2, effort) + (urgent ? 0.12 : 0) : hovering ? 0.17 : 0.07;
+    this.swimAmp = lerp(this.swimAmp, want * (SWAY[this.sp.body.shape] ?? 1), Math.min(1, dt * 5));
+    // Beats keep going through a turn, a little quicker than cruising.
+    if (turning) this.wag += dt * m.beatHz * this.ind.beat * 1.1 * SWIM_FRAMES;
+    // Heading nearer or further away shows as a slight turn of the whole body.
+    const drift = clamp((this.zTarget - this.z) * 0.9, -0.45, 0.45) * (this.heading > 0 ? 1 : -1);
+    const pose = swimPose(this.pose, {
+      overhang: this.overhang,
+      phase: (this.wag / SWIM_FRAMES) * Math.PI * 2,
+      amp: this.swimAmp,
+      from: this.yawFrom + drift,
+      to: this.yawTo + drift,
+      turn: turning ? this.turnT : 1,
+      lag: 0.55,
+    });
+    const L = this.len / 1.04;
+    const H = this.height / 2;
+    const bank = turning ? Math.sin(this.turnT * Math.PI) * this.height * 0.1 * this.heading : 0;
+    for (let i = 0; i < SPINE; i++) {
+      const x = pose.x[i] * L;
+      const h = H * pose.h[i];
+      const flutter = pose.ripple[i] * this.height * 0.018;
+      // Edge-on parts of the body catch less light; the back is lit, the belly shaded.
+      const k = 0.78 + 0.22 * pose.side[i];
+      strip.place(i, x + bank, -h + flutter, x - bank, h + flutter * 0.6, rgb(r * k * 1.08, g * k * 1.08, b * k * 1.06), rgb(r * k * 0.74, g * k * 0.8, b * k * 0.88));
+    }
+    this.fade = Math.min(1, this.fade + dt * 2.5);
+    strip.rope.setPosition(this.x, this.y).setRotation(this.sprite.rotation).setScale(scale).setDepth(this.sprite.depth).setAlpha(this.fade);
   }
 
   destroy(): void {
+    this.strip?.destroy();
     this.sprite.destroy();
   }
 }

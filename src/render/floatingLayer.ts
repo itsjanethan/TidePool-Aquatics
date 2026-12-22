@@ -6,10 +6,31 @@
  * surface in order. Each covered column draws fronds straddling the
  * waterline (visible from the side and from the air gap above) and roots
  * hanging into the water.
+ *
+ * Once the photographic art has loaded, `usePhotos` swaps the painted columns
+ * for real plants bobbing on the waves. Some float behind the fish and some in
+ * front, so fish swim through the roots.
  */
 import type Phaser from 'phaser';
 import { FLOATING, getFloating } from '../data/catalog';
 import type { TankState } from '../sim/types';
+import { waveAt } from './tank/surface';
+
+interface Floater {
+  img: Phaser.GameObjects.Image;
+  x: number;
+  phase: number;
+  id: string;
+  col: number;
+  shade: number;
+}
+
+/** Size on screen, gap between plants and where the leaves sit in the picture. */
+const PHOTO: Record<string, { size: [number, number]; gap: number; line: number }> = {
+  frogbit: { size: [30, 42], gap: 15, line: 0.17 },
+  redroot: { size: [22, 31], gap: 12, line: 0.2 },
+  duckweed: { size: [9, 13], gap: 3.6, line: 0.15 },
+};
 
 const COL_PX = 3; // logical pixels per surface column
 
@@ -36,8 +57,10 @@ export class FloatingLayer {
   private mat: Phaser.GameObjects.Graphics;
   private roots: Phaser.GameObjects.Graphics;
   private shade: Phaser.GameObjects.Graphics;
+  private photos: ((art: string) => string | null) | null = null;
+  private floaters: Floater[] = [];
 
-  constructor(scene: Phaser.Scene, private left: number, right: number, private surface: number, private res: number, seed: number) {
+  constructor(private scene: Phaser.Scene, private left: number, right: number, private surface: number, private res: number, seed: number) {
     this.cols = Math.floor((right - left) / (COL_PX * res));
     // Smooth noise ranks: neighbouring columns have similar ranks, so cover clumps.
     const vals = Array.from({ length: this.cols }, (_, i) => ({ i, v: smoothNoise(i / 9, seed) * 0.75 + smoothNoise(i / 2.5, seed + 3) * 0.25 }));
@@ -65,7 +88,71 @@ export class FloatingLayer {
       for (let c = 0; c < this.cols; c++) if (this.ranks[c] >= start && this.ranks[c] < start + n) this.owners[c] = id;
       start += n;
     }
+    if (this.photos) this.plantPhotos();
     return true;
+  }
+
+  /** Switches to photographic plants. `texture` maps a plant's art (or 'raft') to a texture key. */
+  usePhotos(texture: (art: string) => string | null): void {
+    this.photos = texture;
+    this.key = '';
+    for (const g of [this.mat, this.roots, this.shade]) g.clear();
+  }
+
+  /** Lays plants along every covered stretch of surface. Stable for a given cover. */
+  private plantPhotos(): void {
+    for (const f of this.floaters) f.img.destroy();
+    this.floaters = [];
+    const R = this.res;
+    const step = COL_PX * R;
+    let c = 0;
+    while (c < this.cols) {
+      const id = this.owners[c];
+      let e = c;
+      while (e < this.cols && this.owners[e] === id) e++;
+      if (id) {
+        const def = getFloating(id);
+        const kind = def.art === 'duckweed' ? 'duckweed' : def.art === 'redroot' ? 'redroot' : 'frogbit';
+        const p = PHOTO[kind];
+        const key = this.photos!(kind);
+        const x0 = this.left + c * step;
+        const width = (e - c) * step;
+        if (key) {
+          const rows = kind === 'duckweed' ? (this.density > 0.55 ? 3 : 2) : 2;
+          for (let row = 0; row < rows; row++) {
+            for (let x = x0 + h2(c + row, 5) * p.gap * R * 0.6; x < x0 + width; x += p.gap * R * (0.8 + h2(Math.round(x), row) * 0.5)) {
+              const u = h2(Math.round(x * 7), 41 + row);
+              const size = (p.size[0] + (p.size[1] - p.size[0]) * u) * R * (row === 0 ? 0.86 : 1);
+              const front = row > 0;
+              const img = this.scene.add.image(x, 0, key).setOrigin(0.5, p.line).setFlipX(u > 0.5).setDepth(front ? 24 + row * 0.1 : 9);
+              img.setDisplaySize(size, size * (img.height / img.width) * (0.85 + 0.4 * h2(Math.round(x), 77)));
+              this.floaters.push({ img, x, phase: u * 6, id, col: Math.min(this.cols - 1, Math.floor((x - this.left) / step)), shade: front ? 1 : 0.68 });
+            }
+          }
+          // A long stretch of frogbit knits together into one raft with deep roots behind the fish.
+          const raft = kind === 'frogbit' && width > 90 * R ? this.photos!('raft') : null;
+          if (raft) {
+            const img = this.scene.add.image(x0 + width / 2, 0, raft).setOrigin(0.5, 0.07).setDepth(8.9);
+            const w = Math.min(width * 1.05, 250 * R);
+            img.setDisplaySize(w, w * (img.height / img.width));
+            this.floaters.push({ img, x: x0 + width / 2, phase: 1, id, col: c, shade: 0.74 });
+          }
+        }
+      }
+      c = e;
+    }
+  }
+
+  private drawPhotos(time: number, flow: number, lightsOn: boolean, previewId: string | null): void {
+    const amp = 0.7 + Math.min(0.6, flow * 0.4);
+    const y0 = this.surface - 3 * this.res;
+    for (const f of this.floaters) {
+      const x = f.x + Math.sin(time * 0.35 + f.phase) * 3 * this.res * flow;
+      const slope = waveAt(x + 8, time, amp) - waveAt(x - 8, time, amp);
+      const pulse = previewId === f.id && this.isPreviewColumn(f.col) ? 0.55 + Math.sin(time * 5) * 0.15 : 1;
+      const k = Math.round(255 * f.shade * (lightsOn ? 1 : 0.5));
+      f.img.setPosition(x, y0 + waveAt(x, time, amp)).setRotation(slope * 0.05 + Math.sin(time * 0.8 + f.phase) * 0.02).setAlpha(pulse).setTint((k << 16) | (k << 8) | k);
+    }
   }
 
   /** Light blocked at x by the mat above it. */
@@ -76,6 +163,10 @@ export class FloatingLayer {
   }
 
   draw(time: number, flow: number, lightsOn: boolean, rootDetail: number, previewId: string | null): void {
+    if (this.photos) {
+      this.drawPhotos(time, flow, lightsOn, previewId);
+      return;
+    }
     const R = this.res;
     const step = COL_PX * R;
     this.mat.clear();
@@ -177,6 +268,8 @@ export class FloatingLayer {
   }
 
   destroy(): void {
+    for (const f of this.floaters) f.img.destroy();
+    this.floaters = [];
     this.mat.destroy();
     this.roots.destroy();
     this.shade.destroy();
