@@ -493,6 +493,7 @@ export function fragCoral(state: GameState, tank: TankState, uid: string): ReefA
   if (!d) return fail('That coral is gone.');
   const why = fragRefusal(state, d);
   if (why) return fail(why);
+  state.stats.fragsCut = (state.stats.fragsCut ?? 0) + 1;
   state.dryGoods.frag_plugs -= 1;
   d.size = round(d.size - FRAG_SIZE, 3);
   d.health = clamp01(d.health - 0.03);

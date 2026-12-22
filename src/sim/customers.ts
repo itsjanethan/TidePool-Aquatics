@@ -910,6 +910,7 @@ export function completeSale(state: GameState, ctx: CustomerContext, c: Customer
     }
   }
   for (const id of c.addOns) state.dryGoods[id] = Math.max(0, (state.dryGoods[id] ?? 0) - 1);
+  if (c.equipment?.length) state.stats.equipmentSold = (state.stats.equipmentSold ?? 0) + c.equipment.length;
   for (const id of c.equipment ?? []) state.retail[id] = Math.max(0, (state.retail[id] ?? 0) - 1);
   c.equipment = [];
   const plantCount = (c.plantUids ?? []).length;

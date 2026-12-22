@@ -784,3 +784,17 @@ export function staffTank(m: StaffEntity): string | null {
 }
 
 export { floorOfTank };
+
+/** One course per employee per week. Tasks continue to use their permanent skills. */
+export function trainStaff(s: GameState, id: string, skill: keyof StaffSkills): ActionResult {
+  if (s.idle) return idleRefusal();
+  const m = s.staff.find(person => person.id === id);
+  if (!m || s.shopLevel < 2) return fail('Training opens on the coldwater floor.');
+  if (m.skills[skill] >= 95) return fail('Already at the training limit.');
+  const day = dayOf(s.minute);
+  if (m.trainingDay !== undefined && day - m.trainingDay < 7) return fail('One course per employee every seven days.');
+  if (!spend(s, 125, 'Staff training for ' + m.name)) return fail('Training costs £125.');
+  m.skills[skill] = Math.min(95, m.skills[skill] + 8);
+  m.trainingDay = day;
+  return ok(m.name + ' completed the course.');
+}

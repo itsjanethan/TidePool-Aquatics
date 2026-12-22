@@ -1,3 +1,4 @@
+import { catalogue } from './projects';
 /**
  * SaveSystem: versioned JSON saves stored in IndexedDB (with localStorage and
  * in-memory fallbacks). See SAVE_SCHEMA.md before changing GameState.
@@ -126,6 +127,7 @@ export function deserialize(raw: unknown): GameState {
  * types, so older files of the same version still load cleanly).
  */
 function normalize(st: GameState): void {
+  catalogue(st);
   st.staff ??= [];
   st.applicants ??= { day: 0, list: [] };
   st.proposals ??= [];

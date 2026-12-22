@@ -162,7 +162,7 @@ export class GameController {
       this.sim.advance(minutes);
     }
     if (this.sim && this.inGame) this.hud.update();
-    if (!this.ui.isBlocking() && this.reportQueue.length) this.reportQueue.shift()!();
+    if (this.reportQueue.length && !this.ui.isBlocking() && !this.ui.top()?.el.classList.contains('lens')) this.reportQueue.shift()!();
   }
 
   private onPress(a: Action): void {

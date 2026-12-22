@@ -1,3 +1,5 @@
+import { replenishRetail } from './retail';
+import { catalogue, closeProjects } from './projects';
 /**
  * Simulation: top-level orchestrator. Owns no rendering. Advances game time,
  * ticks tanks in fixed steps, customers continuously, and handles day
@@ -11,7 +13,7 @@ import { getSpecies } from '../data/species';
 import { updateCustomers, type CustomerContext, type CustomerEvent } from './customers';
 import { dailyRunningCosts, emptyLedger, spend } from './economy';
 import { displayName } from './fish';
-import { checkObjectives, type ObjectiveDef } from './progression';
+import { checkObjectives, recordMarineHour, type ObjectiveDef } from './progression';
 import { dailyReputationUpdate } from './reputation';
 import { maybeRefreshSuppliers, processDeliveries } from './supplier';
 import { tickTank } from './tank';
@@ -131,6 +133,8 @@ export class Simulation {
         this.log('The shop is now closed. Finish up and end the day at the door or office PC.', 'info');
         this.events.emit('shopClosed', { day: dayOf(s.minute) });
       }
+      catalogue(s);
+      recordMarineHour(s);
       for (const o of checkObjectives(s)) {
         this.log(`Goal complete: ${o.title}${o.reward ? ` (+£${o.reward})` : ''}`, 'good');
         this.events.emit('objective', o);
@@ -163,6 +167,7 @@ export class Simulation {
 
   private endOfDay(): void {
     const s = this.state;
+    closeProjects(s);
     const costs = dailyRunningCosts(s);
     spend(s, costs.rent, 'Rent', true);
     spend(s, costs.electricity, 'Electricity', true);
@@ -183,6 +188,8 @@ export class Simulation {
     maybeRefreshSuppliers(s, this.rng, day);
     refreshApplicants(s, this.rng);
     const deliveries = processDeliveries(s, this.rng, day);
+    const replenished = replenishRetail(s);
+    if (replenished) deliveries.push('Standing orders received · ' + replenished + ' equipment items.');
     for (const d of deliveries) this.log(d, 'good');
     this.log(`Day ${day}: the shop is open!`, 'info');
     if (this.pendingReport) {

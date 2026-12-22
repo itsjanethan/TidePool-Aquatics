@@ -28,7 +28,15 @@ The Developer Sandbox is a fixed-seed game with every implemented floor, expansi
 
 Developer tools exist only in development and sandbox modes. The public production build (`npm run build`, GitHub Pages, the single-file build) compiles them out: no URL flag, storage flag or console API can turn them on, and `npm run check` fails if `scripts/verify-public-build.mjs` finds developer code in `dist/`. The source is public, so this keeps the hosted game free of developer tools; it does not make the sandbox secret. Do not publish `dist-sandbox/`; if remote developer access is ever needed, host it behind real authentication enforced by the server.
 
-Current version: **0.4.0** (shown on the title screen, the pause menu and Help).
+## Playing version 0.7.1
+
+Select **Explore in 3D** on the title screen for a live preview. In your shop, open a tank and select **Observe 3D**. The **Species** picker in the title preview includes every species without changing your shop. The observation camera and journal photos work without WebGL. Only the separate **Layout** view needs WebGL 2. Try **Next** to change animal, **Macro** for detail and **Photo** to save a PNG. The standard view remains available for tank care.
+
+The office computer has **Projects & competitions**. Check your species journal, enter a seasonal show and see the requirements for four off-site projects after floor six. Specialist goals on floors 2 to 6 contribute to the unlocks. Equipment retail can now replenish individual items automatically and staff can train once a week.
+
+For phone play, use the hosted link in a browser. File previews may only show the page background. If the startup screen stays visible for twelve seconds, it offers a retry and a simpler Canvas renderer for the shop.
+
+Saves belong to the browser and origin. When moving from a hosted game to a downloaded file, export a save in the original game first. Keep the backup and import a copy into this version.
 
 ## Deploying / Public Playtest
 

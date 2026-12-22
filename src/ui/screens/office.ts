@@ -1,3 +1,4 @@
+import { openProjects } from './projects';
 /** Office PC: supplier orders, stockroom, ledger, reputation, goals, end day. */
 import type { GameController } from '../../game/GameController';
 import { formatMoney, round } from '../../core/math';
@@ -80,6 +81,7 @@ export function openOffice(c: GameController): void {
       ...(retailUnlocked(s) ? [{ label: 'Equipment retail', hint: 'Basement stock: tanks, filters, heaters, bundles.', action: () => openRetail(c) }] : []),
       { label: `Staff (${s.staff.length})`, right: props ? `${props} suggestion${props > 1 ? 's' : ''}` : '', hint: 'Your team, hiring, roles and staff suggestions.', action: () => openStaffHub(c) },
       { label: 'Shop Progression', right: `Level ${s.shopLevel}`, hint: 'Expansions: new floors, species and equipment retail.', action: () => openProgression(c) },
+      { label: 'Projects & competitions', hint: 'Species journal, seasonal shows and stages 7 to 10.', action: () => openProjects(c) },
       locked(c, 'price', { label: 'Prices', action: () => openPrices(c, null) }),
       { label: 'Accounts', action: () => openLedger(c) },
       { label: 'Reputation', action: () => openReputation(c) },
@@ -329,8 +331,10 @@ export function openGoals(c: GameController): void {
   const s = c.state;
   const body = h('div', { class: 'goals' },
     ...OBJECTIVES.map((o) => {
+      const count = o.count?.(s);
+      const active = (o.level ?? 1) <= s.shopLevel;
       const done = s.objectives[o.id]?.done;
-      return h('div', { class: `goal ${done ? 'done' : ''}` }, h('div', { class: 'row' }, h('span', null, `${done ? '✔' : '○'} ${o.title}`), h('span', null, o.reward ? `+£${o.reward}` : '')), done ? null : h('div', { class: 'small' }, o.hint));
+      return h('div', { class: `goal ${done ? 'done' : ''}` }, h('div', { class: 'row' }, h('span', null, `${done ? '✔' : '○'} ${o.level ? 'L' + o.level + ' · ' : ''}${o.title}`), h('span', null, o.reward ? `+£${o.reward}` : '')), done ? null : h('div', { class: 'small' }, !active ? 'Opens at level ' + o.level : (count ? count.join(' / ') + ' · ' : '') + o.hint));
     }),
   );
   const scr = c.ui.menu({ title: 'Goals', body, items: [{ label: 'Back', action: () => c.ui.remove(scr) }], className: 'wide tall' });

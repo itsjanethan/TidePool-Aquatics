@@ -434,6 +434,7 @@ export interface StaffEntity {
   task: StaffTask | null;
   skills: StaffSkills;
   hiredDay: number;
+  trainingDay?: number;
   /** Speech bubble text. */
   dialogue: string | null;
   dialogueUntil: number;
@@ -504,6 +505,9 @@ export interface GameState {
   log: LogEntry[];
   player: { x: number; y: number; facing: 'up' | 'down' | 'left' | 'right'; floor: string };
   unlocks: { floors: string[]; marine: boolean; species: string[]; equipment: string[] };
+  programme?: import('./projects').Programme;
+  collection?: Record<string, import('./projects').Discovery>;
+  marineHours?: Record<string, { hour: number; streak: number }>;
   objectives: Record<string, { done: boolean; doneDay: number | null; progress: number }>;
   stats: {
     totalSales: number;
@@ -513,6 +517,8 @@ export interface GameState {
     fishDied: number;
     adviceGiven: number;
     goodAdvice: number;
+    equipmentSold?: number;
+    fragsCut?: number;
     plantsSold?: number;
     fryEaten?: number;
   };
@@ -535,6 +541,7 @@ export interface GameState {
   shopLevel: number;
   /** Retail equipment stock by item id (save v3). Dry goods stay in dryGoods. */
   retail: Record<string, number>;
+  retailTargets?: Record<string, number>;
   /** Most recent save of this game (added in save v1, optional). */
   lastSave?: { slot: string; minute: number; at: number };
 }

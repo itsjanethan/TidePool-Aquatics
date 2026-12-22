@@ -60,3 +60,17 @@ export function retailMargin(state: GameState, id: string): number {
 export function retailItemsFor(state: GameState) {
   return RETAIL_ITEMS.filter((r) => (r.category !== 'marine' && r.id !== 'bundle_marine') || state.unlocks.marine);
 }
+
+/** Only lines explicitly enabled at the PC. Process at opening after deliveries.
+ * Skip a purchase if either warehouse capacity or the cash reserve would be breached. */
+export function replenishRetail(s: GameState): number {
+  if (s.idle || !s.retailTargets || !retailUnlocked(s)) return 0;
+  let units = 0;
+  for (const item of retailItemsFor(s)) {
+    const target = s.retailTargets[item.id];
+    if (!Number.isInteger(target) || target <= 0 || target > 5) continue;
+    const qty = target - (s.retail[item.id] ?? 0);
+    if (qty > 0 && s.money - qty * item.wholesale >= 500 && buyRetailStock(s, item.id, qty).ok) units += qty;
+  }
+  return units;
+}

@@ -109,3 +109,7 @@ Content IDs (species, morphs, decor, filters, suppliers) are stored in saves. Re
 | 1 | Initial vertical slice |
 | 2 | Plant `size`, `storage`, per-tank `ownedSubstrates`/`ownedBackgrounds`. Migration 1 sets size 1, empty storage and owns the current substrate/background. Optional fields added within v2 (`broods`, `strains`, `demand`, `forSale`, `lastSave`, new stats) are filled by `normalize()` on load. |
 | 3 | v0.4.0. Floor registry ids (`floor1` becomes `ground`), `staff`, `applicants`, `proposals`, `shopLevel`, `retail`. Migration 2 maps the old floor id, keeps `ground` in `unlocks.floors` and fills empty staff, proposals, shop level 1 and empty retail stock. Tested in `tests/floors.test.ts` with a hand-made version 2 save. Expansion tanks (`U*`, `M*`, `Q*`) only exist once bought. |
+
+## Optional fields in 0.7.0
+
+Version 3 remains readable. Absent collection, marineHours and retailTargets maps mean no discoveries, no consecutive qualifying hours and no standing orders respectively. The programme record starts at stage 6 (no off-site purchases) and tracks ponds, colony, exchanges, exhibits, attendance and shows. This is separate from shopLevel. Missing stats.equipmentSold and stats.fragsCut count as zero. An absent staff trainingDay means that staff member may train. Existing livestock can be recorded from the live shop. Sold livestock and past achievements without records cannot be reconstructed. Photo bytes and rendering state are never serialised.

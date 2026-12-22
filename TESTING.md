@@ -259,3 +259,15 @@ A feature is done when it works in the playable game, not when the code exists:
 
 - `tests/terrarium.test.ts`: the level 6 expansion builds each habitat with its climate and room temperature; habitat refusal for moves, orders and decor (land decor only in enclosures, aquatic plants only in water); climate over time (mister keeps a vivarium humid, open vents dry it, the terrarium stays dry, the basking spot is hot by day only); per-animal issues with numbers and damage (too dry, no basking spot, tarantula rivals); feeding uses the right feeder and calcium dust and refuses when out of stock; the paludarium pool reaches amphibians but not land-only animals, and pool fish get fish food while toads get crickets; stocking by enclosure space; diagnostics, fix previews, staff jobs and spot cleaning; realistic breeding blocks; save/load; the sandbox enclosures stay alive for a week with staff (no deaths, no losses with sales off).
 - Visual review (Chromium, SwiftShader, sandbox `?sandbox`): vivarium floor overworld; V1 to V3, T1, T2, P1, P2 enclosures; feeding with live feeders; a paludarium at night; a neglected vivarium with mould and condensation; tank menu, Climate check, equipment and maintenance; aquascape placement on a paludarium bank at 960x640, 844x390 and 390x844. Emulation only, not a real device.
+
+## Observation and progression checks, 12 December 2026
+
+Type checking, lint and all 255 tests passed using a single Vitest worker. Both the static and standalone builds passed verify-public-build. The graphics sheet test exceeded its five-second limit in an earlier run under load. Keep rendering benchmarks separate from browser checks when using software graphics.
+
+After npm run build:single, run `CHROME=/path/to/chromium node scripts/observation-check.mjs /tmp/observation` with a WebGL 2 capable Chromium. Inspect the 1152×720 and 390×844 views, the exported photo and the transition back to New Game. In the sandbox also check a planted tank, a reef, a goldfish, shrimp, a frog and a gecko. Test tap selection and look for clipping when another animal crosses the selected one.
+
+Physical phone performance, long-term player earnings through all four new sites and cross-browser PNG downloads still need playtesting. Completing stage 9 to unlock stage 10 requires records with photographs from the 3D viewer.
+
+## Phone startup and observation, 0.7.1
+
+Test in an ordinary tab with WebGL disabled, then repeat on a physical iPhone in Safari. Check that the loading screen clears, Explore in 3D shows the neon tetra, Species switches between the four habitat types, Tank returns to the shoal and Back restores the title. Check New Game and opening the shop. On the title screen, Species and Tour must leave shop saves and the journal unchanged. This build keeps the separate Layout view for devices supporting WebGL 2.

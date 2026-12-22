@@ -1,3 +1,4 @@
+import { catalogue } from './projects';
 /**
  * New game factory: the inherited starter shop.
  */
@@ -117,5 +118,6 @@ export function newGame(opts: { seed?: number; playerName?: string; shopName?: s
 
   for (const s of SUPPLIERS) refreshSupplierStock(state, rng, s.id, 1);
   state.rngState = rng.state;
+  catalogue(state);
   return state;
 }

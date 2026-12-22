@@ -38,6 +38,20 @@ export class TankViewScreen implements Screen {
     this.zBtn = btn('Tank menu', 'Z', () => this.handle('confirm'));
     const bar = h('div', { class: 'tv-bar' },
       h('span', { class: 'tv-lockable' }, btn('Feed', 'F', () => this.handle('feed'))),
+      btn('Observe 3D', '', async () => {
+        if (this.blocking) return;
+        this.blocking = true;
+        this.el.classList.add('loading-lens');
+        try {
+          const { observe } = await import('../../render/observe/viewer');
+          if (c.ui.top() === this) observe(c, scene, scene.tankRenderer, this.tank);
+        } catch {
+          c.ui.toast('The aquarium could not load. Please try again.', 'warn');
+        } finally {
+          this.blocking = false;
+          this.el.classList.remove('loading-lens');
+        }
+      }),
       btn('Next fish', 'E', () => this.handle('tab')),
       this.zBtn,
       h('span', { class: 'tv-lockable' }, btn('Aquascape', 'R', () => this.scene.openAquascape())),

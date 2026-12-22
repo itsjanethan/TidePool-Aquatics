@@ -7,7 +7,7 @@ import { getDecor } from '../../data/catalog';
 import { getFloorLayout } from '../../data/floors';
 import {
   approveProposal, declineProposal, dismissStaff, setStaffArea, hireApplicant, MAX_STAFF, openProposals, refreshApplicants, setStaffRole, snoozeProposal,
-  staffStatus, totalWages,
+  staffStatus, totalWages, trainStaff,
 } from '../../sim/staff';
 import type { StaffApplicant, StaffProposal, StaffRole, StaffSkills } from '../../sim/types';
 import { h, meter } from '../dom';
@@ -122,6 +122,30 @@ export function openStaffMember(c: GameController, staffId: string, done?: () =>
     return [
       locked(c, 'staff', { label: 'Role', right: getRole(cur.role).label, hint: `${getRole(cur.role).blurb} Left / Right to change.`, onLeft: () => cycleRole(-1), onRight: () => cycleRole(1), action: () => cycleRole(1) }),
       locked(c, 'staff', { label: 'Works on', right: cur.assignedFloor ? getFloorLayout(cur.assignedFloor).name : 'Any floor', hint: 'Left / Right: keep them to one floor, or let them go anywhere they are needed.', onLeft: () => cycleArea(-1), onRight: () => cycleArea(1), action: () => cycleArea(1) }),
+      ...(s.shopLevel >= 2 ? [locked(c, 'staff', {
+        label: 'Specialist training', right: '£125',
+        hint: 'Raise one skill by up to 8 points. One course per employee every seven days.',
+        action: () => {
+          const courses = c.ui.menu({
+            title: 'Training · ' + cur.name,
+            body: h('div', { class: 'small' }, 'Choose one £125 course. The training limit is 95.'),
+            items: [
+              ...(Object.keys(SKILL_LABEL) as Array<keyof StaffSkills>).map((key) => ({
+                label: SKILL_LABEL[key], disabled: cur.skills[key] >= 95,
+                right: Math.floor(cur.skills[key]) + ' → ' + Math.min(95, Math.floor(cur.skills[key]) + 8),
+                action: () => {
+                  if (c.perform(trainStaff(s, staffId, key)).ok) {
+                    c.ui.remove(courses);
+                    scr.refresh(items());
+                    done?.();
+                  }
+                },
+              })),
+              { label: 'Back', action: () => c.ui.remove(courses) },
+            ],
+          });
+        },
+      })] : []),
       ...mine.map((p) => ({ label: `Suggestion: ${p.title}`, hint: p.reason, action: () => openProposal(c, p.id, () => scr.refresh(items())) })),
       locked(c, 'staff', {
         label: 'Dismiss',

@@ -1,7 +1,7 @@
 /** Shop Progression (office PC): levels, expansions, their requirements and what they unlock. */
 import type { GameController } from '../../game/GameController';
 import { formatMoney } from '../../core/math';
-import { getFloorLayout } from '../../data/floors';
+import { FLOORS, getFloorLayout } from '../../data/floors';
 import { allExpansions, buyExpansion, expansionStatus } from '../../sim/expansion';
 import { h } from '../dom';
 import type { MenuItem } from '../menu';
@@ -23,7 +23,7 @@ export function openProgression(c: GameController): void {
   ];
   const scr = c.ui.menu({
     title: 'Shop Progression',
-    body: () => h('div', null, h('div', { class: 'row' }, h('span', null, 'Shop level'), h('b', null, `${s.shopLevel} / 4`)), h('div', { class: 'small' }, 'Each level opens a new floor. Meet the requirements, then buy the expansion.')),
+    body: () => h('div', null, h('div', { class: 'row' }, h('span', null, 'Shop level'), h('b', null, `${s.shopLevel} / ${FLOORS.length}`)), h('div', { class: 'small' }, 'Each level opens a new floor. Meet the requirements, then buy the expansion.')),
     items: items(),
     className: 'wide',
   });
