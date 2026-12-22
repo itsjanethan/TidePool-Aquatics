@@ -40,7 +40,7 @@ describe('Menu selection', () => {
     expect(m.index).toBe(1);
     m.handle('confirm');
     expect(list[1].action).not.toHaveBeenCalled();
-    expect(m.el.querySelector('.menu-hint-line')?.textContent).toBe('Locked because...');
+    expect(m.el.querySelector('.menu-hint-text')?.textContent).toBe('Locked because...');
   });
 
   it('refreshing keeps the selection on the same row and clamps when the list shrinks', () => {

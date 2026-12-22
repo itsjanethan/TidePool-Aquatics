@@ -35,6 +35,7 @@ describe('Specialist campaign', () => {
   });
   it('records one check per hour per marine tank and resets on bad water or gaps', () => {
     const s = createSandbox();
+    s.objectives.marine_fortnight.done = false;
     const t = s.tanks.M1;
     for (const other of Object.values(s.tanks)) if (other !== t && other.waterType === 'marine') other.water.salinity = 0;
     for (const f of fishInTank(s, t.id)) {
@@ -81,8 +82,16 @@ describe('Specialist campaign', () => {
     s.minute += 28 * 1440;
     expect(enterShow(s, 'M6')).toBe(false);
   });
+  it('the sandbox starts with every stage open and running', () => {
+    const s = createSandbox();
+    expect(s.shopLevel).toBe(6);
+    expect(s.programme?.stage).toBe(10);
+    expect(s.programme!.exhibits.every((id) => exhibitScore(s, s.tanks[id]) > 0)).toBe(true);
+    expect(s.visitor?.offer).toBeTruthy();
+  });
   it('opens all four sites, supports ant care, breeding grants and public exhibits', () => {
     const s = createSandbox();
+    delete s.programme;
     for (const o of Object.values(s.objectives)) o.done = true;
     expect(buildSite(s)).toBe(true);
     expect(buildSite(s)).toBe(false);

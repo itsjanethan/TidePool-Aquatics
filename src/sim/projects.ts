@@ -48,19 +48,25 @@ export function initialProgramme(): Programme {
     won: 0,
   };
 }
-export function catalogue(s: GameState, photo?: string) {
-  if (s.idle) return;
+/** Updates the collection from the animals in the shop. Returns varieties never kept before. */
+export function catalogue(s: GameState, photo?: string): Array<{ speciesId: string; morphId: string }> {
+  const fresh: Array<{ speciesId: string; morphId: string }> = [];
+  if (s.idle) return fresh;
   const book = (s.collection ??= {});
   for (const f of Object.values(s.fish)) {
     if (!f.alive || !f.tankId) continue;
     const d = (book[f.speciesId] ??= { morphs: [], bred: false, raised: false, photographed: false });
-    if (!d.morphs.includes(f.morphId)) d.morphs.push(f.morphId);
+    if (!d.morphs.includes(f.morphId)) {
+      d.morphs.push(f.morphId);
+      fresh.push({ speciesId: f.speciesId, morphId: f.morphId });
+    }
     if (f.origin === 'bred') {
       d.bred = true;
       if (isMature(f)) d.raised = true;
     }
     if (photo === f.id) d.photographed = true;
   }
+  return fresh;
 }
 
 export const SITES = [

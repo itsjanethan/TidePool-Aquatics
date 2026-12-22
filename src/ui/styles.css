@@ -604,3 +604,41 @@ body.compact.portrait .tank-view-ui .tv-zoom { bottom: auto; right: 10px; top: c
 body.compact.portrait .tank-view-ui .tv-card { padding-top: 18px; }
 /* Messages drop in below the tank on tall phones, not over the fish. */
 body.compact.portrait #ui:has(.tank-view-ui) #toasts { padding-top: calc(var(--tank-bottom, 40%) + 6px); }
+
+/* Collection, family trees and the travelling dealer ---------------------- */
+.portrait { display: grid; place-items: center; height: 74px; border-radius: 8px; background: radial-gradient(circle at 50% 42%, #2b7f86, #0d2c36 78%); overflow: hidden; }
+.portrait canvas { max-width: 92%; max-height: 66px; width: auto; height: auto; }
+.portrait.blank { background: #10142a; color: #3c4470; font-size: 26px; font-weight: 700; }
+.panel.book .panel-body { max-height: none; flex: 1 1 auto; min-height: 0; }
+.panel.book { height: min(92%, 820px); }
+.panel.book > .menu { flex: 0 0 auto; max-height: 40%; }
+.collection { display: grid; gap: 10px; }
+.col-species { border: 1px solid #2e3a6a; background: #171c3a; padding: 8px 10px; display: grid; gap: 7px; }
+.col-species.complete { border-color: var(--accent); }
+.col-head { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+.col-row { display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 8px; }
+.col-card.unknown { opacity: 0.75; }
+.col-name { font-size: max(var(--min-text), 0.8em); text-align: center; padding-top: 3px; color: var(--ink-dim); }
+.col-card:not(.unknown) .col-name { color: var(--ink); }
+.col-badges { display: flex; flex-wrap: wrap; gap: 6px; }
+.col-badge { font-size: max(var(--min-text), 0.75em); padding: 1px 7px; border: 1px solid #38427a; color: #5d6699; }
+.col-badge.on { border-color: var(--good); color: var(--good); }
+.family { display: grid; gap: 12px; }
+.fam-row { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 10px; }
+.fam-row.four { grid-template-columns: repeat(4, 1fr); }
+.fam-row.two { grid-template-columns: repeat(2, minmax(0, 210px)); justify-content: space-evenly; }
+.fam-row.one { grid-template-columns: minmax(0, 230px); justify-content: center; }
+.fam-card { border: 1px solid #2e3a6a; background: #171c3a; padding: 6px; text-align: center; }
+.fam-card.self { border-color: var(--accent); }
+.fam-card.unknown { opacity: 0.6; }
+.fam-name { padding-top: 4px; overflow-wrap: anywhere; }
+.visitor { display: grid; grid-template-columns: minmax(150px, 220px) 1fr; gap: 14px; align-items: start; }
+.visitor .portrait { height: 130px; }
+.visitor .portrait canvas { max-height: 118px; }
+.menu-item.gold .menu-label { color: var(--accent); }
+.report-best { color: #14202c; background: var(--accent); font-weight: 700; padding: 3px 8px; margin: 6px 0; text-align: center; }
+.soon { padding: 2px 0 2px 14px; position: relative; }
+.soon::before { content: ''; position: absolute; left: 2px; top: 0.55em; width: 6px; height: 6px; background: var(--blue); }
+.soon-birth::before { background: #f08ab0; } .soon-visitor::before { background: var(--accent); } .soon-growth::before { background: var(--good); } .soon-show::before { background: #c08af0; } .soon-goal::before { background: #f0a050; }
+body.compact .visitor { grid-template-columns: 1fr; }
+body.compact .fam-row.four { grid-template-columns: repeat(2, 1fr); }

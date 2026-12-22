@@ -15,7 +15,9 @@ import { DECOR, DRY_GOODS, FLOATING, getDecor } from '../data/catalog';
 import { EXPANSIONS } from '../data/expansions';
 import { RETAIL_ITEMS } from '../data/retail';
 import { SPECIES, getSpecies } from '../data/species';
-import { MAX_FISH_PER_TANK } from '../sim/breeding';
+import { birthFry, MAX_FISH_PER_TANK } from '../sim/breeding';
+import { initialProgramme, SITES } from '../sim/projects';
+import { rollVisitor } from '../sim/visitor';
 import { buyExpansion } from '../sim/expansion';
 import { createFish, fishInTank, newId } from '../sim/fish';
 import { newGame } from '../sim/newGame';
@@ -319,6 +321,16 @@ export function createSandbox(seed = SANDBOX_SEED): GameState {
   for (const p of PRESETS) applyPreset(s, p.tank, p.id, rng);
 
   hireTeam(s, rng);
+
+  // Stages 7 to 10: gardens, invertebrate house, exchange and public aquarium, all up and running.
+  for (const site of SITES) for (const id of site.goals) s.objectives[id] = { done: true, doneDay: 1, progress: 1 };
+  s.programme = { ...initialProgramme(), stage: 10, lilies: 4, pondDays: 12, aeration: true, workers: 85, brood: 6, food: 8, moisture: 62, exchanges: ['guppy', 'neon_tetra', 'zebra_danio'], exhibits: ['M6', 'R2', 'V1'] };
+  // A pair of generations on record, and a visit due, so both can be tried straight away.
+  const mum = fishInTank(s, 'Q2').find((f) => f.speciesId === 'guppy' && f.sex === 'female');
+  const dad = fishInTank(s, 'Q2').find((f) => f.speciesId === 'guppy' && f.sex === 'male');
+  if (mum && dad) for (const f of birthFry(s, rng, mum, dad, s.tanks.Q2, 8)) Object.assign(f, { ageDays: 40, sizeCm: f.adultSizeCm * 0.9 });
+  s.visitor = { nextDay: 1, offer: null };
+  rollVisitor(s, rng, 1);
 
   // Stock: every retail item, dry good, decor item, potted plant and floating plant.
   s.money = 100_000;

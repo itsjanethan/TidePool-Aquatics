@@ -51,6 +51,15 @@ function homeScore(state: GameState, speciesId: string, t: TankState): number {
   return score;
 }
 
+/** The tank that would suit one more of a species best, or null if none is good enough. */
+export function bestHome(state: GameState, speciesId: string): string | null {
+  const ranked = state.tankOrder
+    .map((id) => ({ id, fit: homeScore(state, speciesId, state.tanks[id]), full: projectedStocking(state, id, []) }))
+    .filter((x) => x.fit >= 0.6 && x.full < 0.95)
+    .sort((a, b) => b.fit - b.full * 0.3 - (a.fit - a.full * 0.3));
+  return ranked[0]?.id ?? null;
+}
+
 interface StockIdea { sid: string; supplierId: string; unitCost: number; available: number; worth: number }
 
 /** Order suggestion from real demand, empty tanks and what will live well in them. Knowledge decides how sensible it is. */

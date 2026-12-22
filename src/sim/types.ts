@@ -456,6 +456,31 @@ export type ProposalKind = 'stock' | 'aquascape' | 'retail';
 export type ProposalStatus = 'pending' | 'approved' | 'declined' | 'snoozed';
 
 /** A recommendation a staff member brings to the player for approval. */
+/** A short family record kept after a fish has gone (see ./lineage). */
+export interface LineageCard {
+  id: string;
+  speciesId: string;
+  morphId: string;
+  sex: Sex;
+  name?: string;
+  generation: number;
+  motherId: string | null;
+  fatherId: string | null;
+  born: number;
+}
+
+/** One unusual animal, for one day only (see ./visitor). */
+export interface VisitorOffer {
+  day: number;
+  dealer: string;
+  story: string;
+  speciesId: string;
+  morphId: string;
+  sex: Sex;
+  quality: number;
+  price: number;
+}
+
 export interface StaffProposal {
   id: string;
   staffId: string;
@@ -540,6 +565,12 @@ export interface GameState {
   applicants: { day: number; list: StaffApplicant[] };
   /** Staff recommendations awaiting a decision (save v3). */
   proposals: StaffProposal[];
+  /** Collection rewards already paid (index into COLLECTION_STEPS). */
+  collectionStep?: number;
+  lineage?: Record<string, LineageCard>;
+  visitor?: { nextDay: number; offer: VisitorOffer | null };
+  /** Best day's takings so far. */
+  bestDay?: { day: number; income: number };
   /** Allowance for staff to restock livestock without asking (absent or 0 = ask every time). */
   restock?: { perDay: number; day: number; spent: number };
   /** Shop level 1..4 (save v3). */

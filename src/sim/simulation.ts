@@ -11,8 +11,10 @@ import { buildCustomerGrid, buildWalkGrid, type FloorLayout } from '../data/shop
 import { FLOORS, GROUND, getFloor } from '../data/floors';
 import { getSpecies } from '../data/species';
 import { updateCustomers, type CustomerContext, type CustomerEvent } from './customers';
+import { claimCollection, TOTAL_VARIETIES, varietiesFound } from './collection';
+import { rollVisitor } from './visitor';
 import { chargeDailyBills, emptyLedger, overdraftLimit } from './economy';
-import { displayName } from './fish';
+import { displayName, varietyName } from './fish';
 import { checkObjectives, recordMarineHour, type ObjectiveDef } from './progression';
 import { dailyReputationUpdate } from './reputation';
 import { maybeRefreshSuppliers, processDeliveries } from './supplier';
@@ -33,6 +35,8 @@ export interface DayReport {
   wages: number;
   repDeltas: Partial<Record<RepDimension, number>>;
   deliveries: string[];
+  /** This day's takings beat every day before it. */
+  record?: boolean;
 }
 
 export interface SimEvents {
@@ -133,13 +137,24 @@ export class Simulation {
         this.log('The shop is now closed. Finish up and end the day at the door or office PC.', 'info');
         this.events.emit('shopClosed', { day: dayOf(s.minute) });
       }
-      catalogue(s);
+      this.collect();
       recordMarineHour(s);
       for (const o of checkObjectives(s)) {
         this.log(`Goal complete: ${o.title}${o.reward ? ` (+£${o.reward})` : ''}`, 'good');
         this.events.emit('objective', o);
       }
     }
+  }
+
+  /** New varieties go in the collection with a small fanfare, and rewards are paid as steps are reached. */
+  private collect(): void {
+    const s = this.state;
+    const fresh = catalogue(s);
+    if (fresh.length) {
+      const names = fresh.slice(0, 2).map((v) => varietyName(v.speciesId, v.morphId));
+      this.log(`New in your collection: ${names.join(', ')}${fresh.length > 2 ? ` and ${fresh.length - 2} more` : ''} (${varietiesFound(s)} of ${TOTAL_VARIETIES}).`, 'good');
+    }
+    for (const step of claimCollection(s)) this.log(`Collection reward: ${step.title} (+£${step.reward})`, 'good');
   }
 
   tickTanks(dtHours: number): void {
@@ -172,10 +187,12 @@ export class Simulation {
     const repDeltas = dailyReputationUpdate(s);
     recoverDemand(s);
     const finished = s.today;
+    const record = finished.income > (s.bestDay?.income ?? 0);
+    if (record) s.bestDay = { day: finished.day, income: finished.income };
     s.ledger.push({ ...finished, notes: finished.notes.slice(-12) });
     if (s.ledger.length > 60) s.ledger.shift();
     s.today = emptyLedger(dayOf(s.minute));
-    this.pendingReport = { ledger: finished, rent: costs.rent, electricity: costs.electricity, wages: costs.wages, repDeltas, deliveries: [] };
+    this.pendingReport = { ledger: finished, rent: costs.rent, electricity: costs.electricity, wages: costs.wages, repDeltas, deliveries: [], record: record && finished.day > 1 };
     if (costs.waived > 0) this.log(`Your landlord and staff have let £${costs.waived.toFixed(0)} go. You can still order fish and food on account: restock and trade out of it.`, 'warn');
     else if (s.money < 0) this.log(`You are overdrawn. Suppliers will let you owe up to £${overdraftLimit(s)} for fish and food.`, 'warn');
   }
@@ -190,6 +207,7 @@ export class Simulation {
     if (replenished) deliveries.push('Standing orders received · ' + replenished + ' equipment items.');
     for (const d of deliveries) this.log(d, 'good');
     this.log(`Day ${day}: the shop is open!`, 'info');
+    if (rollVisitor(s, this.rng, day)) this.log(`${s.visitor!.offer!.dealer} is here with something unusual, today only. See the office PC.`, 'good');
     if (this.pendingReport) {
       this.pendingReport.deliveries = deliveries;
       this.events.emit('dayReport', this.pendingReport);

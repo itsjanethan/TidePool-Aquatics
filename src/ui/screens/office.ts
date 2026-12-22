@@ -1,4 +1,7 @@
 import { openProjects } from './projects';
+import { openCollection } from './collection';
+import { openVisitor } from './visitor';
+import { TOTAL_VARIETIES, varietiesFound } from '../../sim/collection';
 /** Office PC: supplier orders, stockroom, ledger, reputation, goals, end day. */
 import type { GameController } from '../../game/GameController';
 import { formatMoney, round } from '../../core/math';
@@ -75,6 +78,7 @@ export function openOffice(c: GameController): void {
         : { label: 'Idle Mode', hint: 'Pause the business and just watch. Nothing is bought, sold, eaten or dirtied while idle.', action: () => { c.enterIdle(); refresh(); } },
       { label: 'Help', right: 'H', action: () => c.openHelp() },
       { label: 'Shop', header: true },
+      ...(s.visitor?.offer ? [{ label: `${s.visitor.offer.dealer} is here`, right: 'today only', hint: 'A travelling dealer with one unusual animal.', className: 'gold', action: () => openVisitor(c, () => refresh()) }] : []),
       locked(c, 'order', { label: 'Order livestock', hint: 'Buy fish from suppliers. Delivered at opening time.', action: () => openSuppliers(c) }),
       { label: 'All tanks', hint: 'Every tank on every floor with its status and worst problem, most urgent first.', action: () => openTanksOverview(c) },
       { label: 'Incoming deliveries', right: s.orders.length ? `${s.orders.length} order${s.orders.length > 1 ? 's' : ''}` : 'none', hint: 'Livestock on order: what, for which tank, arriving when. Cancel from here.', action: () => openAllIncoming(c) },
@@ -82,7 +86,8 @@ export function openOffice(c: GameController): void {
       ...(retailUnlocked(s) ? [{ label: 'Equipment retail', hint: 'Basement stock: tanks, filters, heaters, bundles.', action: () => openRetail(c) }] : []),
       { label: `Staff (${s.staff.length})`, right: fresh ? `${fresh} new idea${fresh > 1 ? 's' : ''}` : props ? `${props} idea${props > 1 ? 's' : ''}` : '', hint: 'Your team, hiring, roles and their ideas.', action: () => openStaffHub(c) },
       { label: 'Shop Progression', right: `Level ${s.shopLevel}`, hint: 'Expansions: new floors, species and equipment retail.', action: () => openProgression(c) },
-      { label: 'Projects & competitions', hint: 'Species journal, seasonal shows and stages 7 to 10.', action: () => openProjects(c) },
+      { label: 'Collection', right: `${varietiesFound(s)} of ${TOTAL_VARIETIES}`, hint: 'Every species and colour you have kept, and what is still out there.', action: () => openCollection(c) },
+      { label: 'Projects & competitions', hint: 'Seasonal shows and stages 7 to 10.', action: () => openProjects(c) },
       locked(c, 'price', { label: 'Prices', action: () => openPrices(c, null) }),
       { label: 'Accounts', action: () => openLedger(c) },
       { label: 'Reputation', action: () => openReputation(c) },

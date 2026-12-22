@@ -140,7 +140,7 @@ export function fishLabel(state: GameState, f: FishEntity): string {
   return strain ? `${strain} ${getSpecies(f.speciesId).commonName}` : displayName(f);
 }
 
-function stars(q: number): string {
+export function stars(q: number): string {
   const n = Math.max(1, Math.min(5, Math.round(q * 5)));
   return '★'.repeat(n) + '☆'.repeat(5 - n);
 }

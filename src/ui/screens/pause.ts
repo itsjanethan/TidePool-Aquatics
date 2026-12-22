@@ -14,6 +14,7 @@ import { copyPlaytestReport } from './playtest';
 import { isMuted, setMuted } from '../../audio/sfx';
 import { getQuality, QUALITY_LEVELS, qualityLabel, setQuality } from '../../render/quality';
 import { openGoals, reputationEl } from './office';
+import { openCollection } from './collection';
 import { cycle, getPrefs, MOTION_MODES, setPrefs, TEXT_SIZES, type TextSize } from '../displayPrefs';
 
 export function openPauseMenu(c: GameController): void {
@@ -27,6 +28,9 @@ export function openPauseMenu(c: GameController): void {
       { label: 'Help', right: 'H', hint: 'Controls, symbols, water chemistry, habitat numbers and more.', action: () => c.openHelp() },
       { label: 'Save game', right: 'at office PC', hint: `Walk to the office PC (top right) to save, load, export or import. ${AUTOSAVE_TEXT}`, disabled: true },
       { label: 'Goals', action: () => openGoals(c) },
+      { label: 'Collection', action: () => openCollection(c) },
+      // Developer builds only: touch devices have no ` key.
+      ...(__DEV_TOOLS__ ? [{ label: 'Developer tools', hint: 'Jump to any floor or tank, load presets, change money, time and stock.', action: () => { c.ui.remove(scr); c.input.events.emit('press', 'dev'); } }] : []),
       ...settingsItems(c, () => scr.refresh(items())),
       { label: 'How to play', action: () => showHelp(c) },
       { label: 'Copy Playtest Report', hint: 'Copies a short text summary (version, day, money, recent warnings) for bug reports. Nothing is sent anywhere.', action: () => void copyPlaytestReport(c) },

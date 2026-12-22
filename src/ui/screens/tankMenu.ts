@@ -21,6 +21,7 @@ import { helpItem, helpLink } from './help';
 import { locked } from './locks';
 import type { FishEntity } from '../../sim/types';
 import { h } from '../dom';
+import { openFamily } from './family';
 import { incomingCount, incomingSummary } from '../../sim/incoming';
 import { openIncoming } from './incoming';
 import { openReefCare } from './reef';
@@ -300,6 +301,24 @@ export function openFishDetail(c: GameController, f: FishEntity, onChange: () =>
               });
             },
           }),
+      {
+        label: f.name ? `Rename ${f.name}` : 'Give it a name',
+        disabled: !f.alive,
+        hint: 'A named animal is kept: it is marked not for sale and gets a mention when something happens to it.',
+        action: () => {
+          void c.ui.prompt('What shall we call it?', 'Name', f.name ?? '', 16).then((name) => {
+            const n = name?.trim();
+            if (!n) return;
+            f.name = n;
+            if (!f.notForSale) setNotForSale(s, [f.id], true, c.sim?.customerCtx);
+            c.ui.toast(`Say hello to ${n}.`, 'good', 2500);
+            scr.refresh(items());
+            scr.renderBody();
+            onChange();
+          });
+        },
+      },
+      { label: 'Family tree', hint: 'Parents, grandparents, brothers, sisters and young.', action: () => openFamily(c, f) },
       {
         label: 'Not for sale',
         right: f.notForSale ? 'On' : 'Off',

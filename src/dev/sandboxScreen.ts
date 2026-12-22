@@ -13,7 +13,7 @@ import { clockString, dateString } from '../sim/time';
 
 export function startSandbox(c: GameController): void {
   c.startGame(createSandbox());
-  c.ui.toast('Developer Sandbox: everything unlocked. Press ` for tools.', 'info', 4000);
+  c.ui.toast('Developer Sandbox: every floor and stage unlocked. Menu > Developer tools (or the ` key).', 'info', 6000);
 }
 
 /** Moves the player to a floor (or in front of a tank) and redraws the shop. */

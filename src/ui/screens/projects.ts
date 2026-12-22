@@ -17,58 +17,8 @@ import {
 import { seasonOf } from '../../sim/time';
 import { h } from '../dom';
 import type { MenuItem } from '../menu';
+import { openCollection } from './collection';
 import { locked } from './locks';
-
-export function openCollection(c: GameController) {
-  const s = c.state,
-    book = s.collection ?? {};
-  const rows = SPECIES.map((sp) => {
-    const d = book[sp.id];
-    const traits = d ? [d.bred ? 'Bred' : '', d.raised ? 'Raised' : '', d.photographed ? 'Photographed' : ''].filter(Boolean) : [];
-    return h(
-      'div',
-      { class: 'goal' },
-      h(
-        'div',
-        { class: 'row' },
-        h('b', null, sp.commonName),
-        h(
-          'span',
-          { class: traits.length === 3 ? 'good' : 'dim' },
-          d ? (traits.length === 3 ? 'Mastered' : 'Kept') : 'Undiscovered',
-        ),
-      ),
-      d
-        ? h(
-            'div',
-            { class: 'small' },
-            [
-              sp.morphs
-                .filter((m) => d.morphs.includes(m.id))
-                .map((m) => m.name)
-                .join(', '),
-              ...traits,
-            ].join(' · '),
-          )
-        : null,
-    );
-  });
-  const menu = c.ui.menu({
-    title: 'Species journal · ' + Object.keys(book).length + ' / ' + SPECIES.length,
-    body: h(
-      'div',
-      null,
-      h(
-        'div',
-        { class: 'small' },
-        'Records update hourly. Raise shop-bred young to maturity and photograph a resident in Follow or Macro. Idle Mode keeps the journal unchanged.',
-      ),
-      ...rows,
-    ),
-    className: 'wide tall',
-    items: [{ label: 'Back', action: () => c.ui.remove(menu) }],
-  });
-}
 
 export function openProjects(c: GameController) {
   const s = c.state;
@@ -195,7 +145,7 @@ export function openProjects(c: GameController) {
       next = nextSite(s),
       event = show(s);
     const list: MenuItem[] = [
-      { label: 'Species journal', action: () => openCollection(c) },
+      { label: 'Collection', action: () => openCollection(c) },
       {
         label: 'Seasonal show · ' + event.theme,
         right: s.shopLevel < 2 ? 'Level 2' : p.lastShow === event.index ? 'Entered' : 'Choose tank',
