@@ -644,3 +644,5 @@ body.compact.portrait #ui:has(.tank-view-ui) #toasts { padding-top: calc(var(--t
 .soon-birth::before { background: #f08ab0; } .soon-visitor::before { background: var(--accent); } .soon-growth::before { background: var(--good); } .soon-show::before { background: #c08af0; } .soon-goal::before { background: #f0a050; }
 body.compact .visitor { grid-template-columns: 1fr; }
 body.compact .fam-row.four { grid-template-columns: repeat(2, 1fr); }
+/* Sideways phones: the hint stays over the tank, clear of the list. */
+body.compact.landscape .aquascape-ui:not(.placing) .aq-hint { right: calc(min(46%, var(--px) * 165) + 8px); }

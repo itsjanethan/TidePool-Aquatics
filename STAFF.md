@@ -59,3 +59,7 @@ Staff do nothing in Idle Mode: the simulation does not advance, so they stand wh
 ## Extending
 
 Add personalities in `PERSONALITIES` (keep them trade-offs), roles in `ROLES` and a branch in `chooseTask`. New work should call existing sim actions so staff and player results are identical. Tests live in `tests/staff.test.ts`.
+
+## Ideas and allowances (0.8)
+
+Suggestions live in `src/sim/proposals.ts` and wait in the Ideas inbox; they never open a dialogue. Stock staff rank livestock by what a typical batch would earn, demand and what the shop is short of, then look for a tank with room where the species would really do well (size, temperature, pH, company). They also reorder everyday equipment that has run low. `restock.perDay` lets staff place orders without warnings themselves, up to that much a day. `tests/longrun.test.ts` fails if a shop left to its staff for 100 days ends short of money or with empty tanks.
