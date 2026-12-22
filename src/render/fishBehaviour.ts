@@ -18,7 +18,7 @@ import type { SpeciesDef, SpeciesMotion } from '../data/speciesTypes';
 import { isMature } from '../sim/fish';
 import { hashString, phenotypeOf } from '../sim/phenotype';
 import type { FishEntity } from '../sim/types';
-import { fishTexture, SWIM_FRAMES, touchFishTexture, TURN_FRAMES } from './art/fishArt';
+import { liveTexture, fishTexture, SWIM_FRAMES, touchFishTexture, TURN_FRAMES } from './art/fishArt';
 
 export type FishMode = 'cruise' | 'feed' | 'hide' | 'rest' | 'gulp' | 'chase' | 'flee' | 'court' | 'graze' | 'sift' | 'pause' | 'investigate' | 'dead';
 
@@ -144,11 +144,13 @@ export class FishAgent {
 
   /** Repaints when the fish's look changes (growth, maturity, pregnancy, health). */
   refreshTexture(world: TankWorld, force = false): void {
-    const p = phenotypeOf(this.fish);
+
     // Fish are drawn a little larger than true scale so they read well on screen.
-    const tex = fishTexture(this.scene, p, this.fish.sizeCm * world.pxPerCm * 1.7, force, world.detail ?? 1);
+    const length = this.fish.sizeCm * world.pxPerCm * 1.87;
+    const sheet = liveTexture(this.scene,this.fish,length);
+    const tex = sheet===undefined?fishTexture(this.scene,phenotypeOf(this.fish),length,force,world.detail??1):sheet;
     if (!tex) {
-      if (!this.texKey) this.appearanceT = 0; // keep asking every frame until painted
+      this.appearanceT = 0; // keep asking every frame until painted
       return;
     }
     this.sprite.setVisible(true);
@@ -156,7 +158,8 @@ export class FishAgent {
       const frame = this.sprite.frame?.name ?? '0';
       this.texKey = tex.key;
       this.sprite.setTexture(tex.key, frame === '__BASE' ? '0' : frame);
-      this.len = tex.width;
+      this.len = sheet?tex.bodyLen*1.04:tex.width;
+      if (this.sprite.input) this.sprite.input.hitArea.setTo(tex.width*tex.detail*0.06,tex.height*tex.detail*0.08,tex.width*tex.detail*0.88,tex.height*tex.detail*0.84);
       this.height = tex.height;
       this.det = tex.detail;
     }

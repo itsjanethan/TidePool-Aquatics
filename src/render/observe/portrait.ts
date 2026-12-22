@@ -1,6 +1,7 @@
 import { clamp } from '../../core/math';
 import type { TankState } from '../../sim/types';
 
+import {lookKey} from './looks';
 import { rig } from './anatomy';
 import { pigment, plateFor, scenery } from './plates';
 import type { FishAgent } from '../fishBehaviour';
@@ -13,7 +14,7 @@ export type SubjectAgent = Pick<FishAgent, 'x' | 'y' | 'z' | 'heading' | 'fish' 
 };
 type Agent = SubjectAgent;
 type Body = ReturnType<typeof rig>;
-type Slot = { body?: Body; detail: number; time: number; heading: number; turn: number; phase: number };
+type Slot = { key:string; checked:number; body?: Body; detail: number; time: number; heading: number; turn: number; phase: number };
 type Subject = { a: Agent; x: number; y: number; len: number; depth: number; pitch: number; heading: number; ground: boolean };
 export type Camera = {
   mode: 'Tank' | 'Follow' | 'Macro' | 'Tour' | 'Free';
@@ -140,7 +141,8 @@ export function portrait(
         r = plateFor(a.fish);
       const scale = cam.mode === 'Macro' ? 1 : cam.mode === 'Follow' ? 0.57 : 0.78;
       const ratio = r[4] / r[3];
-      const len = Math.min(tall ? 0.794 : ground ? 0.414 : 0.392, 0.526 / aspect / ratio) * scale;
+      const length = a.fish.sizeCm/a.sp.adultSizeCm;
+      const len = Math.min(tall ? 0.794 : ground ? 0.414 : 0.392, 0.526 / aspect / ratio) * scale * clamp(0.64+length*0.36,0.65,1.055);
       const x =
         cover && !tall
           ? 0.683 + 0.066 * sin(t * 0.45)
@@ -172,8 +174,11 @@ export function portrait(
       : len > 0.18
         ? 176
         : Math.min(140, Math.max(50, Math.round((len * width) / 18) * 18));
-    if (!slot || Math.abs(detail - slot.detail) > 46) {
-      const now: Slot = { body: slot?.body, detail, time: -1, heading: s.heading, turn: 0, phase: a.fish.temperament * 5 };
+    const changed = slot && time-slot.checked>1.4;
+    const key=(!slot||changed)?lookKey(a.fish):slot.key;
+    if(changed && slot)slot.checked=time;
+    if (!slot || key!==slot.key || Math.abs(detail - slot.detail) > 46) {
+      const now: Slot = { key,checked:time,body: slot?.body, detail, time: -1, heading: s.heading, turn: 0, phase: a.fish.temperament * 5 };
       models.set(id, now);
       pigment(a.fish, detail).then(
         (texture) => {

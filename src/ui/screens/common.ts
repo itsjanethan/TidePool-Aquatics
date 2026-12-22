@@ -230,5 +230,14 @@ export function specimen(f: FishEntity): HTMLElement {
   cv.getContext('2d')?.putImageData(new ImageData(img.data, img.width, img.height), 0, 0);
   cv.className = 'specimen-canvas';
   if (!f.alive) cv.style.transform = 'scaleY(-1)';
+  void import('../../render/observe/plates').then(async ({pigment})=>{
+    const {rig}=await import('../../render/observe/anatomy');
+    const body=rig(await pigment(f,400));
+    body.frameAt(0,0,0.15,0,0);
+    cv.width=body.canvas.width;cv.height=body.canvas.height;
+    cv.getContext('2d')?.drawImage(body.canvas,0,0);
+    cv.style.imageRendering='auto';
+    body.dispose();
+  }).catch(()=>undefined);
   return h('div', { class: 'specimen' }, cv);
 }

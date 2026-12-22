@@ -526,3 +526,53 @@ body.portrait .touch-controls[data-mode='minimal'] .ta-b { display: none; }
 body.has-touch .lens .species-picker { min-height:44px; }
 .lens-head>div {min-width:0}
 @media (max-width:600px){.lens-bar{left:6px;right:6px;gap:4px}.lens .species-picker{padding:6px 10px;font-size:13px}.lens button{padding:6px 9px}}
+
+/* Keep the glass and surrounding tools subdued so the fish carry the colour. */
+#stage:has(.tank-view-ui) #game canvas {image-rendering:auto;}
+#stage:has(.tank-view-ui) {background:#05151a}
+.tank-view-ui,.fish-compare {font:14px/1.38 system-ui,sans-serif;--ink:#edfffd;--ink-dim:#a2c7c9;--accent:#a5f6dc;--warn:#ffcf83;--panel:#103438}
+.tank-view-ui .tv-top,.tank-view-ui .tv-bar{font-size:14px;background:#061c21f5;gap:8px;padding:6px 12px;min-height:46px;height:auto;align-items:center;}
+.tank-view-ui .tv-top {border-bottom:1px solid #8be4ed25;}
+.tank-view-ui .tv-bar {border-top:1px solid #8be4ed25;flex-wrap:wrap;}
+.tank-view-ui .tv-btn,.lens .compare-btn{font:600 14px/1.3 system-ui,sans-serif;border:1px solid #9ee9e33d;background:#103337;border-radius:24px;color:#e1faf3;padding:9px 15px;}
+.tank-view-ui .tv-btn:hover,.lens .compare-btn:hover {background:#246568;color:white;}
+.tank-view-ui .tv-bar>.tv-btn:nth-child(2),.lens .compare-btn{color:#102e2c;background:#97edd5;border-color:transparent}
+.tank-view-ui .tv-btn .key {font-size:11px;opacity:.76}
+.tank-view-ui .tv-hide {bottom:calc(var(--tv-bar-h,60px) + 10px);font-size:12px;}
+.tank-view-ui .tv-card {background:#082228ed;color:#edfafa;box-shadow:0 10px 25px #03171944;border-radius:16px;border:1px solid #a4e5e533;padding:14px;font-size:14px;max-height:calc(100% - 155px);overflow-y:auto;top:58px;right:14px;width:clamp(255px,25vw,335px);}
+.tank-view-ui .specimen,.specimen {background:radial-gradient(ellipse at 45% 10%,#216362,#071c26 80%);border:none;border-radius:12px;}
+.tank-view-ui .specimen-canvas {height:clamp(78px,14vh,150px);}
+.tank-view-ui .tv-card .fish-name {font-size:17px;line-height:1.3;font-weight:650;color:#a5f6dc;}
+.tank-view-ui .tv-card .small {font-size:13px;}
+.tank-view-ui .tv-card .warn {color:#ffd490;}
+.tv-overview {display:grid;gap:8px;}
+.tv-population {font-size:16px;color:#ebffff;}
+body.compact.portrait .tank-view-ui .tv-card {background:linear-gradient(#09292d,#05151a 90%);border:0;border-radius:0;padding:15px 18px;box-shadow:none;}
+body.compact .tank-view-ui .tv-top {font-size:12px;padding:7px 10px;gap:4px 11px;}
+body.compact .tank-view-ui .tv-btn {font-size:13px;padding:6px 10px;}
+body.compact .tank-view-ui .tv-bar {padding:6px;gap:5px;}
+body.compact .tv-bar .key {display:none;}
+body.compact.portrait .tank-view-ui .tv-bar {display:grid;grid-template-columns:repeat(4,1fr)}
+body.compact.portrait .tank-view-ui .tv-bar .tv-btn {padding:6px 2px;font-size:12px;}
+body.compact.portrait .tank-view-ui .tv-bar > .tv-btn:nth-child(5){grid-column:span 2;}
+body.compact.landscape .tank-view-ui .tv-card {top:55px;max-height:calc(100% - var(--tv-bar-h) - 75px);}
+.lens.comparing .lens-bar,.lens.comparing .lens-head {display:none;}
+.fish-compare {position:absolute;inset:0;z-index:4;background:linear-gradient(150deg,#0b3036f5,#02181cfb);overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;}
+.compare-title,.fish-grid {width:min(1120px,100%);margin:0 auto;}
+.compare-title {display:flex;align-items:center;justify-content:space-between;gap:10px;padding:18px 18px 15px;position:sticky;top:0;z-index:1;background:#09292efc;border-bottom:1px solid #ffffff21;}
+.compare-title strong {font-size:clamp(17px,2.2vw,24px);color:#eafff8}
+.compare-title strong + div {font-size:13px;color:#b2d5d5;margin-top:3px}
+.fish-grid {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(235px,46%),1fr));gap:12px;padding:16px 14px 32px;}
+.lens .fish-grid button {display:flex;flex-direction:column;align-items:flex-start;text-align:left;color:#fff;gap:4px;justify-content:flex-start;background:linear-gradient(165deg,#16484c,#08222a 77%);border:1px solid #93dccc38;border-radius:16px;padding:12px;overflow:hidden;touch-action:pan-y;}
+.lens .fish-grid button:hover,.lens .fish-grid button[aria-pressed=true]{background:linear-gradient(165deg,#22645f,#09272d);color:#ddfff5;border-color:#a4f8df;}
+.lens .fish-grid canvas{display:block;object-fit:contain;width:100%;height:clamp(95px,15vw,165px);cursor:pointer;margin:0 auto 5px;image-rendering:auto;}
+.lens .fish-grid b {font:600 15px/1.32 system-ui,sans-serif;}
+.lens .fish-grid span{font:400 12px/1.4 system-ui,sans-serif;color:#abd1d0}
+@media(max-width:600px){
+ .lens .fish-grid{gap:8px;padding:10px 9px 24px;}
+ .lens .fish-grid button{padding:9px;}
+ .lens .fish-grid b{font-size:13px;}
+ .lens .fish-grid span{font-size:11px;}
+ .lens-head strong {font-size:13px;}
+ .lens-head>div {padding:8px 11px;}
+}

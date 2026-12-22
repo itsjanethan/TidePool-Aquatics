@@ -16,6 +16,7 @@ import { getMorph } from '../sim/fish';
 import type { FishEntity } from '../sim/types';
 import { CRITTER_FRAMES, critterColours, paintCritterSheet, type CritterKind } from './art/critterArt';
 import type { Pellet, TankWorld } from './fishBehaviour';
+import {liveTexture,touchFishTexture} from './art/fishArt';
 import { useTexture } from './textureCache';
 
 export interface CritterWorld extends TankWorld {
@@ -111,10 +112,18 @@ export class CritterAgent {
   private refreshTexture(world: CritterWorld): void {
     // Drawn a little larger than true scale (like fish) so they read on screen.
     const k = { snail: 1.15, crab: 1.45, shrimp: 1.35, frog: 1.15, gecko: 0.85, spider: 1.0 }[this.kind];
-    const tex = critterTexture(this.scene, this.fish, this.kind, this.fish.sizeCm * world.pxPerCm * k, world.detail ?? 1);
+    const length = this.fish.sizeCm*world.pxPerCm*k;
+    const photo=liveTexture(this.scene,this.fish,length,true);
+    if(photo===null){
+       this.texT=0;
+       if(this.texKey)return;
+    }
+    const tex=photo?{key:photo.key,w:photo.width,h:photo.height,detail:photo.detail}:critterTexture(this.scene,this.fish,this.kind,length,world.detail??1);
+    if(photo)touchFishTexture(photo.key);
     if (tex.key !== this.texKey) {
       this.texKey = tex.key;
-      this.sprite.setTexture(tex.key, '0');
+      this.sprite.setTexture(tex.key, '0').setOrigin(0.5,photo?0.88:1);
+      if(this.sprite.input)this.sprite.input.hitArea.setTo(0,0,tex.w*tex.detail,tex.h*tex.detail);
       this.len = tex.w;
       this.height = tex.h;
       this.det = tex.detail;

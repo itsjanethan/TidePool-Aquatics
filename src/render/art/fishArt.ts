@@ -146,3 +146,61 @@ export function miniFishColour(speciesId: string, morphId: string): string {
   const m = getMorph(sp, morphId);
   return m.pattern === 'neon' ? m.accent : m.fin === m.body ? m.body : mix(m.body, m.fin, 0.5);
 }
+
+// One budgeted queue for the live tank. Keep swimming on the previous sheet
+// while an animal grows, then swap all frames in a single update.
+import { pigment } from '../observe/plates';
+import { lookKey } from '../observe/looks';
+import { rig } from '../observe/anatomy';
+import type { FishEntity } from '../../sim/types';
+type LiveJob={texture?:Awaited<ReturnType<typeof pigment>>;error?:boolean};
+const loading=new Map<string,LiveJob>();
+
+export function liveTexture(scene: Phaser.Scene,f:FishEntity,length:number,critter=false):FishTex|null|undefined{
+  const L=Math.min(278,quantiseLength(length));
+  const key='life:'+hashString(lookKey(f)).toString(36)+':'+L;
+  const now=performance.now();
+  const known=info.get(key);
+  if(known&&scene.textures.exists(key)){
+    lastUsed.set(key,now);
+    return known;
+  }
+  const job=loading.get(key);
+  if(job?.error)return undefined;
+  if(!job){
+    if(spentThisFrame>FRAME_BUDGET_MS || loading.size>240)return null;
+    const request:LiveJob={};
+    loading.set(key,request);
+    // A single sheet fits the minimum 4096 px mobile WebGL limit, including
+    // longer tail variants and transparent inter-frame gutters.
+    pigment(f,Math.min(242,Math.max(84,Math.round(L*1.48)))).then(texture=>{
+      request.texture=texture;
+      setTimeout(()=>{if(loading.get(key)===request)loading.delete(key);},8000);
+    }).catch(()=>{request.error=true;setTimeout(()=>loading.delete(key),30000);});
+    return null;
+  }
+  if(!job.texture||spentThisFrame>FRAME_BUDGET_MS)return null;
+  loading.delete(key);
+  const shape=rig(job.texture);
+  const size=shape.w/L;
+  const count=critter?4:SHEET_FRAMES;
+  const width=shape.canvas.width, height=shape.canvas.height;
+  const sheet=scene.textures.createCanvas(key,(width+1)*count,height)!;
+  const c=sheet.getContext();
+  for(let frame=0;frame<count;frame++){
+    const phase=Math.PI*2*frame/(critter?count:SWIM_FRAMES);
+    const yaw=critter?0.05*Math.sin(phase):frame<SWIM_FRAMES?0.16*Math.sin(phase):[0.58,0.98,1.34][frame-SWIM_FRAMES];
+    shape.frameAt(phase,0,0.46,yaw,phase);
+    c.drawImage(shape.canvas,frame*(width+1),0);
+    sheet.add(String(frame),0,frame*(width+1),0,width,height);
+  }
+  shape.dispose();
+  sheet.refresh();
+  sheet.setFilter(Phaser.Textures.FilterMode.LINEAR);
+  const tex={key,width:width/size,height:height/size,bodyLen:L,detail:size};
+  info.set(key,tex);
+  lastUsed.set(key,now);
+  spentThisFrame+=performance.now()-now;
+  evict(scene,now);
+  return tex;
+}

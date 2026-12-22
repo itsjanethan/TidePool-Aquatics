@@ -11,6 +11,7 @@
  * background) and `setGhost` (a decor item or plant before it is placed).
  */
 import Phaser from 'phaser';
+import { aquascapeScale, contactTexture, decorTexture, prepareAquarium, waterTexture } from './art/aquariumArt';
 import { clamp } from '../core/math';
 import { Rng, visualRng as vr } from '../core/rng';
 import { getDecor, getFilter, getSubstrate } from '../data/catalog';
@@ -60,6 +61,7 @@ export interface GhostSpec {
 }
 
 interface DecorView {
+  shadow?: Phaser.GameObjects.Image;
   item: DecorItem;
   plant: PlantModel | null;
   image: Phaser.GameObjects.Image | null;
@@ -127,6 +129,7 @@ export class TankRenderer {
   world: CritterWorld;
   agents = new Map<string, FishAgent | CritterAgent>();
   selectedId: string | null = null;
+  private retired=false;
   private decorViews: DecorView[] = [];
   /** Plant drawing: [layer][bucket]. Plants are split into buckets redrawn on alternate frames so the cost is even. */
   private plantGfx: Phaser.GameObjects.Graphics[][] = [];
@@ -243,7 +246,7 @@ export class TankRenderer {
       detail: this.detail,
     };
     ensureSharedTextures(scene);
-    scene.add.rectangle(0, 0, CANVAS_W, CANVAS_H, 0x221d30).setOrigin(0, 0).setDepth(-10);
+    scene.add.rectangle(0, 0, CANVAS_W, CANVAS_H, 0x05151a).setOrigin(0, 0).setDepth(-10);
     this.buildRays();
     // Water: the whole tank, or only a paludarium's pool.
     const wl = encl?.pool ? encl.pool.left : VIEW.left;
@@ -292,6 +295,13 @@ export class TankRenderer {
       this.specks.push({ obj, depth });
     }
     this.applyOpticsMode();
+    void prepareAquarium().then(()=>{
+      if(this.retired || !this.scene.sys.isActive())return;
+      this.lookKey='';
+      this.applyLook();
+      this.rebuildDecor();
+      if(this.ghost){this.ghostKey='';this.setGhost(this.ghost);}
+    });
   }
 
   /**
@@ -399,11 +409,14 @@ export class TankRenderer {
     this.lookKey = key;
     // Enclosures have no water line: the back wall runs up to the lid.
     const bgTop = this.encl ? VIEW.frameTop : VIEW.surface - 4 * RES;
-    const bgKey = ensureBackground(this.scene, bgId, VIEW.subBottom + 2 * RES - bgTop);
+    const photo=!this.encl?waterTexture(this.scene,bgId,subId,t.waterType==='marine'):undefined;
+    const bgKey = photo??ensureBackground(this.scene, bgId, VIEW.subBottom + 2 * RES - bgTop);
     const D = this.detail;
     const subKey = ensureSubstrate(this.scene, subId, this.tankId, Math.round(W * D), Math.round((VIEW.subBottom - VIEW.floor + 12 * RES) * D), RES * D);
     if (!this.bgImage) this.bgImage = this.scene.add.image(VIEW.left, bgTop, bgKey).setOrigin(0, 0).setDepth(0);
     else this.bgImage.setTexture(bgKey);
+    this.bgImage.setDisplaySize(W,VIEW.subBottom+2*RES-bgTop);
+    if(photo)useTexture(this.scene,'aquarium',photo,4);
     if (this.encl?.pool) {
       const pool = this.encl.pool;
       const y0 = Math.round(VIEW.floor - this.encl.bank - 24 * RES);
@@ -420,6 +433,7 @@ export class TankRenderer {
     }
     if (!this.subImage) this.subImage = this.scene.add.image(VIEW.left, VIEW.floor - 6 * RES - substratePad(RES), subKey).setOrigin(0, 0).setDepth(4).setScale(1 / D);
     else this.subImage.setTexture(subKey);
+    this.subImage.setVisible(!photo);
     useTexture(this.scene, 'substrate', subKey, 6);
     const mulmKey = ensureMulm(this.scene, this.tankId, Math.round(W * D), RES * D);
     useTexture(this.scene, 'mulm', mulmKey, 6);
@@ -449,6 +463,7 @@ export class TankRenderer {
       this.buildEnclosureKit(g);
       return;
     }
+    g.setAlpha(0.63);
     const cyl = (x: number, y: number, w: number, h: number, c: number, a = 1) => this.cylinder(g, x, y, w, h, c, a);
     if (filter.id === 'sponge') {
       const fx = VIEW.right - 34 * R;
@@ -595,6 +610,8 @@ export class TankRenderer {
     const s = this.scene;
     const R = RES;
     const frame = s.add.graphics().setDepth(40);
+    // Mask overhanging leaves where the aquascape meets the glass.
+    frame.fillStyle(0x05151a).fillRect(-550,-300,VIEW.left+550,1260).fillRect(VIEW.right,-300,VIEW.left+550,1260);
     if (this.encl) this.buildEnclosureFrame(frame);
     else {
       // Hood with a lit strip.
@@ -711,12 +728,12 @@ export class TankRenderer {
   // Decor
 
   private signature(): string {
-    return JSON.stringify(this.tank.decor.map((d) => [d.uid, d.x, d.layer, Math.round(d.health * 10), Math.round((d.size ?? 1) * 20), Math.round((d.bleach ?? 0) * 8)]));
+    return JSON.stringify(this.tank.decor.map((d) => [d.uid,d.defId,d.flip, d.x, d.layer, Math.round(d.health * 10), Math.round((d.size ?? 1) * 20), Math.round((d.bleach ?? 0) * 8)]));
   }
 
   /** Base line for decor at canvas x in a layer, following the substrate contour. */
   private baseYAt(layer: number, x: number): number {
-    return decorBaseY(layer) - this.contour(x - VIEW.left) - this.bankLift(x);
+    return decorBaseY(layer) + (this.encl ? 0 : (layer-1)*15) - this.contour(x - VIEW.left) - this.bankLift(x);
   }
 
   /** Paludarium: how far the soil bank lifts the ground at canvas x (0 in the pool). */
@@ -740,6 +757,7 @@ export class TankRenderer {
     const t = this.tank;
     this.decorSignature = this.signature();
     for (const d of this.decorViews) {
+      d.shadow?.destroy();
       d.image?.destroy();
       d.coral?.sprite.destroy();
       d.coral?.glow.destroy();
@@ -759,6 +777,19 @@ export class TankRenderer {
       if (def.kind === 'coral') {
         // Corals sit on the rockwork, so they are placed after every rock.
         corals.push(item);
+        continue;
+      }
+      const key=decorTexture(this.scene,item.defId);
+      if(key){
+        const plant=def.kind==='plant'?buildPlant(def, scale, hashUid(item.uid), item.health,item.size??1):null;
+        const {w,h}=this.decorBounds(item);
+        const y=baseY+4;
+        const depth=item.layer===0?5:item.layer===1?15:25;
+        const image=this.scene.add.image(x,y,key).setOrigin(0.5,1).setDisplaySize(w,h).setFlipX(item.flip).setDepth(depth);
+        const shadow=this.scene.add.image(x,y-3,contactTexture(this.scene)).setDepth(4.55).setDisplaySize(w*1.26,Math.min(56,0.26*w)).setAlpha(plant?0.75:0.88);
+        this.decorViews.push({item,plant,image,shadow,x,baseY,layer:item.layer});
+        hides.push({x,y:y-h*0.42,r:Math.max(12*RES,w*0.39),cave:def.cave});
+        boxes.push({x0:x-w*0.37,x1:x+w*0.37,y0:y-h*0.72,y1:y+4*RES,amount:def.cave?.36:plant?.19:.12});
         continue;
       }
       if (def.kind === 'plant') {
@@ -817,6 +848,16 @@ export class TankRenderer {
 
   private addCoralView(item: DecorItem, scale: number): void {
     const def = getDecor(item.defId);
+    const photo=decorTexture(this.scene,item.defId);
+    if(photo){
+      const spot=this.coralSpot(item), size=aquascapeScale(item.defId,scale,item.size);
+      const ext=this.coralLook(item,scale).ext;
+      const h=size.h*(0.63+0.37*ext);
+      const create=()=>this.scene.add.sprite(spot.x,spot.y,photo).setOrigin(.5,1).setDepth(spot.depth).setDisplaySize(size.w,h).setFlipX(item.flip);
+      const sprite=create(),glow=create().setDepth(spot.depth+0.01).setBlendMode(Phaser.BlendModes.ADD).setTint(coralGlow(def)).setAlpha(0);
+      this.decorViews.push({item,plant:null,image:null,x:spot.x,baseY:spot.y,layer:item.layer,coral:{sprite,glow,w:size.w,h,phase:hashUid(item.uid)%100}});
+      return;
+    }
     const look = this.coralLook(item, scale * this.detail);
     const tex = ensureCoralTexture(this.scene, look);
     const D = this.detail;
@@ -839,6 +880,12 @@ export class TankRenderer {
     if (!spec) return;
     const def = getDecor(spec.defId);
     const scale = decorScale(this.tank);
+    const photo=decorTexture(this.scene,spec.defId);
+    if(photo){
+      const {w,h}=this.decorBounds(spec);
+      this.ghostImage=this.scene.add.image(0,0,photo).setOrigin(.5,1).setDepth(27).setDisplaySize(w,h);
+      return;
+    }
     if (def.kind === 'plant') this.ghostPlant = buildPlant(def, scale, 4242, 1, spec.size);
     else if (def.kind === 'coral') {
       const tex = ensureCoralTexture(this.scene, { def, scale: scale * this.detail, size: spec.size, health: 1, bleach: 0, ext: 1, seed: 4242 });
@@ -855,11 +902,19 @@ export class TankRenderer {
     if (def.kind === 'coral') {
       const v = item.uid ? this.decorViews.find((d) => d.item.uid === item.uid)?.coral : undefined;
       const spot = this.coralSpot({ x: item.x, layer: item.layer as 0 | 1 | 2, uid: item.uid ?? '' });
-      const w = v?.w ?? def.width * decorScale(this.tank);
-      const h = v?.h ?? def.height * decorScale(this.tank);
+      const preview=aquascapeScale(item.defId,decorScale(this.tank),item.size);
+      const w = v?.w ?? preview.w;
+      const h = v?.h ?? preview.h;
       return { x: spot.x - w / 2, y: spot.y - h, w, h };
     }
     const scale = decorScale(this.tank);
+    if(decorTexture(this.scene,item.defId)){
+      const x=decorX(item.x),y=this.baseYAt(item.layer,x)+4;
+      const size=aquascapeScale(item.defId,scale,item.size);
+      const h=Math.min(y-this.plantSurface(x)-4,size.h);
+      const w=Math.min(size.w,2*Math.min(x-VIEW.left,VIEW.right-x)+size.w*0.58);
+      return {x:x-w/2,y:y-h,w,h};
+    }
     const g = def.kind === 'plant' ? 0.3 + 0.7 * Math.min(1.8, item.size ?? 1) : 1;
     const w = def.width * scale * (def.kind === 'plant' ? 0.5 + 0.5 * Math.min(g, 1.4) : 1);
     const h = def.height * scale * g;
@@ -1122,6 +1177,10 @@ export class TankRenderer {
       let i = 0;
       for (const d of this.decorViews) {
         if (!d.plant) continue;
+        if(d.image){
+          d.image.rotation=0.021*mt*this.world.flow*Math.sin(this.time*1.22+d.x*.028);
+          continue;
+        }
         if (i++ % this.plantBuckets === b) drawPlant(this.plantGfx[d.layer][b], d.plant, d.x, d.baseY, { ...opts, surfaceY: this.plantSurface(d.x), layer: d.layer });
       }
     }
@@ -1133,8 +1192,14 @@ export class TankRenderer {
       if (!d.coral) continue;
       const rate = (1.2 + this.world.flow * 1.6) * (this.calm ? 0.4 : 1);
       const fr = Math.floor(this.time * rate + d.coral.phase) % CORAL_FRAMES;
-      d.coral.sprite.setFrame(String(fr));
-      d.coral.glow.setFrame(String(fr));
+      if(d.coral.sprite.texture.key.startsWith('botany:')){
+        const sway=Math.sin(this.time*rate+d.coral.phase)*0.029*mt;
+        d.coral.sprite.rotation=d.coral.glow.rotation=sway;
+        d.coral.sprite.alpha=1-0.64*(d.item.bleach??0);
+      }else{
+        d.coral.sprite.setFrame(String(fr));
+        d.coral.glow.setFrame(String(fr));
+      }
       const light = this.lightMap.at(d.x, d.baseY - d.coral.h * 0.5);
       const k = clamp(0.55 + 0.5 * light * lit + (1 - lit) * 0.05, 0.3, 1.05);
       const c = Math.round(255 * k);
@@ -1454,7 +1519,12 @@ export class TankRenderer {
     for (const d of this.decorViews) {
       if (!d.image) continue;
       const light = this.lightMap.at(d.x, d.baseY - d.image.displayHeight * 0.5);
-      d.image.setTint(hardscapeTint(d.layer, light, t.algae, lit));
+      if(d.plant){
+        const v=clamp(d.item.health,0,1);
+        const c=clamp((0.82+light*0.27)*(0.68+lit*0.32)*(0.9+0.05*d.layer),0.4,1);
+        d.image.setTint(Phaser.Display.Color.GetColor(239*c,c*(119+136*v),c*(84+167*v)));
+        d.image.setAlpha(.65+.35*v);
+      }else d.image.setTint(hardscapeTint(d.layer, light, t.algae, lit));
     }
   }
 
@@ -1510,6 +1580,7 @@ export class TankRenderer {
   }
 
   destroy(): void {
+    this.retired=true;
     this.optics.destroy();
     for (const m of this.mist) m.obj.destroy();
     this.mist = [];

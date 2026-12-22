@@ -7,9 +7,10 @@ import type { TankRenderer } from '../tankRenderer';
 import type { TankState } from '../../sim/types';
 import { h } from '../../ui/dom';
 import type { Screen } from '../../ui/ui';
-import { getMorph } from '../../sim/fish';
+import { lookName } from './looks';
+import { comparison } from './compare';
 type Mode = 'Tank' | 'Follow' | 'Macro' | 'Tour' | 'Free';
-export function observe(c: GameController, tankScene: Phaser.Scene, live: TankRenderer, tank: TankState, demo = false) {
+export function observe(c: GameController, tankScene: Phaser.Scene, live: TankRenderer, tank: TankState, demo = false, compareOnOpen=false) {
   const canvas = h('canvas');
   let view = portrait(canvas, tank, live, demo);
   const gallery = demo ? showcase(tank) : [];
@@ -37,15 +38,37 @@ export function observe(c: GameController, tankScene: Phaser.Scene, live: TankRe
     panY = 0.5,
     magnification = 1,
     closed = false;
+  let panel:HTMLElement|null=null;
   const close = () => c.ui.remove(screen);
+  function dismiss(){
+    panel?.remove();
+    panel=null;
+    el.classList.remove('comparing');
+    tour=0;
+  }
+  function compare(){
+    const active=focus?subjects.get(focus):null;
+    const entry=gallery.find(g=>g.a.sp.id===(active?.sp.id??'neon_tetra'));
+    const options=entry?entry.examples:[...live.agents.values()].filter(a=>a.fish.alive).sort((a,b)=>a.sp.commonName.localeCompare(b.sp.commonName));
+    if(!options.length){c.ui.toast('There are no residents to compare.');return;}
+    if(mode==='Tour')choose('Macro');
+    el.classList.add('comparing');
+    panel=comparison(options,demo,focus,(a)=>{
+      dismiss();
+      if(demo)visit(a.sp.id,false,a);
+      else if(live.agents.get(a.fish.id)?.fish.alive){focus=a.fish.id;choose('Macro');}
+    },dismiss);
+    el.append(panel);
+    panel.querySelector('button')?.focus({preventScroll:true});
+  }
   const button = (name: string, fn: () => void) => h('button', { onclick: fn }, name);
   const modes = new Map<Mode, HTMLButtonElement>();
-  function visit(speciesId: string, autoplay = false) {
+  function visit(speciesId: string, autoplay = false, example?:SubjectAgent) {
     if (!demo || closed) return;
     const entry = gallery.find((g) => g.a.sp.id === speciesId);
     species.value = entry?.a.sp.id ?? '';
     const resident = [...live.agents.values()].find((a) => a.sp.id === speciesId);
-    const individual = entry && !resident ? entry.a : null;
+    const individual = example??(entry && (!resident||speciesId!=='neon_tetra') ? entry.a : null);
     const next = individual ? new Map([[individual.fish.id, individual]]) : live.agents;
     if (next !== subjects) {
       view.dispose();
@@ -139,6 +162,9 @@ export function observe(c: GameController, tankScene: Phaser.Scene, live: TankRe
     vision,
     photo,
   );
+  const compareBtn=button('Compare',compare);
+  compareBtn.className='compare-btn';
+  bar.prepend(compareBtn);
   if (demo) bar.prepend(picker);
   if (!demo)
     bar.append(
@@ -205,11 +231,12 @@ export function observe(c: GameController, tankScene: Phaser.Scene, live: TankRe
     view.render(delta, { mode, focus: target, light, zoom: magnification, x: panX, y: panY });
     const agent = target ? subjects.get(target) : null;
     if (demo && document.activeElement !== species && species.value !== (agent?.sp.id ?? '')) species.value = agent?.sp.id ?? '';
-    const name = agent ? agent.sp.commonName + ' · ' + getMorph(agent.sp, agent.fish.morphId).name : tank.name;
+    const name = agent ? (agent.fish.name||agent.sp.commonName) + ' · ' + lookName(agent.fish) : tank.name;
+    compareBtn.hidden=demo&&!agent;
     const note =
       (demo ? 'Preview · ' : c.idle ? 'Paused · ' : '') +
       (agent
-        ? agent.fish.sizeCm.toFixed(1) + ' cm · Generation ' + agent.fish.generation
+        ? (agent.fish.sex==='female'?'Female':'Male')+' · '+ agent.fish.sizeCm.toFixed(1) + ' cm'+(demo?'':' · Generation ' + agent.fish.generation)
         : mode === 'Free'
           ? 'Drag to explore · Tap an animal'
           : 'Tap an animal to follow');
@@ -220,6 +247,7 @@ export function observe(c: GameController, tankScene: Phaser.Scene, live: TankRe
     el,
     blocking: false,
     handle(a) {
+      if(panel){if(a==='menu'||a==='back')dismiss();return true;}
       if (a === 'menu' || a === 'back') close();
       else if (a === 'right' || a === 'tab') cycle(1);
       else if (a === 'left' || a === 'tabPrev') cycle(-1);
@@ -227,6 +255,7 @@ export function observe(c: GameController, tankScene: Phaser.Scene, live: TankRe
       return true;
     },
     update(dt) {
+      if(panel)return;
       try {
         update(dt);
       } catch (error) {
@@ -247,4 +276,5 @@ export function observe(c: GameController, tankScene: Phaser.Scene, live: TankRe
   c.layout?.setControls('none');
   c.ui.push(screen);
   tankScene.cameras.main.setVisible(false);
+  if(compareOnOpen) compare();
 }

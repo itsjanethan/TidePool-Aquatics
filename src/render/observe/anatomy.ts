@@ -1,4 +1,4 @@
-import { bodyAt, type Kind } from './plates';
+import { bodyAt, type pigment, type Kind } from './plates';
 import { clamp } from '../../core/math';
 
 // Coordinates in body lengths. Both flanks meet at the fin roots. Cross sections
@@ -18,13 +18,13 @@ export function section(kind: Kind, id: string, u: number, v: number, ratio: num
 
 // Software projection is shared by Safari and browsers without WebGL. Only the
 // bounding box of each animal is rasterised. Vertices carry UVs and local light.
-export function rig({ pixels, kind, id }: { pixels: ImageData; kind: Kind; id: string }) {
+export function rig({ pixels, kind, id, look }: Awaited<ReturnType<typeof pigment>>) {
   const canvas = document.createElement('canvas');
   const w = pixels.width,
     h = pixels.height,
     ratio = h / w;
-  const W = (canvas.width = Math.ceil(w * 1.13)),
-    H = (canvas.height = Math.ceil(h * 1.2));
+  const W = (canvas.width = Math.ceil(w * (look.lyre||look.extend?1.48:1.17))),
+    H = (canvas.height = Math.ceil(h * (look.dorsal>1?1.84:1.27)));
   const ctx = canvas.getContext('2d')!,
     frame = ctx.createImageData(W, H),
     dst = frame.data,
@@ -32,14 +32,24 @@ export function rig({ pixels, kind, id }: { pixels: ImageData; kind: Kind; id: s
   const depth = new Float32Array(W * H);
   const fish = kind === 'fish' || kind === 'bottom',
     high = w > 200;
-  const n = high ? 54 : 14,
-    m = high ? 32 : 10;
+  const n = high ? 54 : 21,
+    m = high ? 32 : 15;
   const points = Array.from({ length: n + 1 }, (_, i) =>
     Array.from({ length: m + 1 }, (_, j) => {
       const u = i / n,
         v = j / m;
       const { q, z, middle } = section(kind, id, u, v, ratio);
-      return { x: 0, y: 0, z: 0, light: 1, u: u * (w - 1), v: v * (h - 1), rest: z, q, middle };
+      // Local attachment points keep the skeleton continuous at fin roots.
+      const tail=clamp(1-u/(id==='fancy_goldfish'?0.38:0.275),0,1);
+      const belly=clamp((v-0.48)*4,0,1)*Math.exp(-((u-0.59)**2)*29);
+      const dorsal=clamp((0.3-v)*3.4,0,1)*clamp(1.95-Math.abs(u-0.47)*6,0,1);
+      const lyre=look.lyre ? 0.26-0.6*Math.abs(v-0.5):0;
+      const length=clamp((look.p.caudalSize-1)*0.13,-0.052,0.055)+look.tail*0.022;
+      const sail=(look.dorsal-1)*0.32*look.p.maturity;
+      const eye=look.telescope?Math.exp(-(((u-0.855)**2)+((v-0.5)*ratio)**2)*80):0;
+      const dx=fish?(-tail*(length+(look.extend?0.119:0)+(look.lyre?clamp(0.132-lyre*2.28,-0.081,0.145):0))-sail*0.17*dorsal+(u-0.855)*eye*0.88):0;
+      const dy=fish?ratio*((v-0.5)*(look.flank-1 + tail*(look.tail*0.092+0.2*(look.p.maturity-1)) + eye*0.77)+belly*(look.p.gravid*0.139+look.p.plump*0.06)-dorsal*sail):0;
+      return { x: 0, y: 0, z: 0, light: 1, u: u * (w - 1), v: v * (h - 1), rest: z, q, middle,dx,dy };
     }),
   );
   type Vertex = (typeof points)[number][number];
@@ -95,11 +105,12 @@ export function rig({ pixels, kind, id }: { pixels: ImageData; kind: Kind; id: s
     }
   }
   let phase = 0;
-  function frameAt(t: number, dt: number, speed: number, yaw: number) {
+  function frameAt(t: number, dt: number, speed: number, yaw: number, beat?: number) {
     const sn = Math.sin(yaw),
       cs = Math.cos(yaw);
     const breath = Math.sin(t * (fish ? 5.6 : 3.4));
     phase += dt * (fish ? 7 + speed * 8 : kind === 'shell' ? 1.7 : 4 + speed * 6);
+    if(beat!==undefined)phase=beat;
     depth.fill(-2);
     dst.fill(0);
     // Integrate a travelling wave backwards along a constant length spine.
@@ -125,8 +136,8 @@ export function rig({ pixels, kind, id }: { pixels: ImageData; kind: Kind; id: s
         const a = points[i][j],
           v = j / m;
         let z = a.rest * (1 + 0.064 * gill * breath),
-          y = (v - 0.5) * ratio,
-          x = 0;
+          y = (v - 0.5) * ratio+a.dy,
+          x = a.dx;
         if (fish) {
           const fin = clamp(Math.abs(a.q) - 1, 0, 1);
           const flap = Math.sin(phase * 1.49 - 6 * u + v) * fin;
@@ -148,7 +159,7 @@ export function rig({ pixels, kind, id }: { pixels: ImageData; kind: Kind; id: s
         a.y = H * 0.5 + w * y;
         a.z = sx * sn + sz * cs;
         const glint = Math.max(0, 1 - 3.8 * Math.abs(a.q + 0.55 - 0.22 * wave)) * Math.max(0, Math.sin(8 * u + t * 2));
-        a.light = 0.975 + 0.042 * wave + 0.135 * glint + 0.068 * sa + 0.035 * Math.sin(t * 0.88 + v * 7 + u * 15);
+        a.light = 0.975 + 0.042 * wave + (0.12+0.52*look.metal) * glint + 0.068 * sa + 0.035 * Math.sin(t * 0.88 + v * 7 + u * 15);
       }
     }
     for (let i = 0; i < n; i++)
