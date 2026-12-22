@@ -11,7 +11,7 @@
  * background) and `setGhost` (a decor item or plant before it is placed).
  */
 import Phaser from 'phaser';
-import { aquascapeScale, contactTexture, decorTexture, glowTexture, landBedTexture, prepareAquarium, waterTexture } from './art/aquariumArt';
+import { aquascapeScale, contactTexture, decorTexture, glowTexture, landBedTexture, soilFace, prepareAquarium, waterTexture } from './art/aquariumArt';
 import { clamp } from '../core/math';
 import { visualRng as vr } from '../core/rng';
 import { getDecor, getFilter, getSubstrate } from '../data/catalog';
@@ -39,6 +39,7 @@ import { getSpecies } from '../data/species';
 import { assessCoral, perchOf, reefLight, reefState, tankFlow } from '../sim/reef';
 import { beginFishFrame } from './art/fishArt';
 import { CANVAS_H, CANVAS_W, RES } from './res';
+import { addRoom } from './tank/room';
 import { enclosureFeeder, isEnclosure, isLandOnly, isPaludarium, terraOf } from '../sim/terrarium';
 import { PALUDARIUM_WATER } from '../data/terra';
 import { ensureBank, ensureCondensation, ensureLampCone, ensureMould } from './art/enclosureArt';
@@ -209,7 +210,7 @@ export class TankRenderer {
   private kit: Phaser.GameObjects.Graphics | null = null;
   private lampCone: Phaser.GameObjects.Image | null = null;
   private baskGlow: Phaser.GameObjects.Image | null = null;
-  private uvbGlow: Phaser.GameObjects.Rectangle | null = null;
+  private uvbGlow: Phaser.GameObjects.Image | null = null;
   private dishGfx: Phaser.GameObjects.Graphics | null = null;
   private dishKey = '';
   private mist: Mist[] = [];
@@ -437,6 +438,7 @@ export class TankRenderer {
         if (this.bankLift(x) < 4 * RES) return Infinity;
         return this.baseYAt(0, x) - 2 * RES - y0;
       }, pool.y - y0);
+      soilFace(this.scene, bankKey, subId, pool.y - y0);
       useTexture(this.scene, 'bank', bankKey, 4);
       if (!this.bankImage) this.bankImage = this.scene.add.image(VIEW.left, y0, bankKey).setOrigin(0, 0).setDepth(4.3);
       else this.bankImage.setTexture(bankKey);
@@ -562,7 +564,7 @@ export class TankRenderer {
       const ux1 = VIEW.left + W * 0.86;
       k.fillStyle(0x2a2e38).fillRect(ux0, lidY - 6 * R, ux1 - ux0, 6 * R);
       k.fillStyle(0x50586a).fillRect(ux0, lidY - 6 * R, ux1 - ux0, R);
-      this.uvbGlow = s.add.rectangle(ux0, VIEW.frameTop + 2 * R, ux1 - ux0, 3 * R, 0xd8d0ff, 0).setOrigin(0, 0).setDepth(41.1).setBlendMode(Phaser.BlendModes.ADD);
+      this.uvbGlow = s.add.image((ux0 + ux1) / 2, VIEW.frameTop + 3 * R, glowTexture(s)).setDisplaySize((ux1 - ux0) * 1.1, 16 * R).setTint(0xe4dcff).setAlpha(0).setDepth(33.4).setBlendMode(Phaser.BlendModes.ADD);
     }
     if (tr.mister) {
       // Mister nozzle through the mesh, with its tubing running off to the pump.
@@ -597,12 +599,20 @@ export class TankRenderer {
     }
   }
 
+  private room!: Phaser.GameObjects.Image;
+
+  /** Where the selected animal is, for a camera that follows it. */
+  selectedSpot(): { x: number; y: number } | null {
+    const a = this.selectedId ? this.agents.get(this.selectedId) : null;
+    return a ? { x: a.sprite.x, y: a.sprite.y } : null;
+  }
+
   private buildFrame(): void {
     const s = this.scene;
     const R = RES;
     const frame = s.add.graphics().setDepth(40);
-    // Mask overhanging leaves where the aquascape meets the glass.
-    frame.fillStyle(0x05151a).fillRect(-550,-300,VIEW.left+550,1260).fillRect(VIEW.right,-300,VIEW.left+550,1260);
+    // The room also hides leaves that lean past the glass.
+    this.room = addRoom(s, { left: VIEW.left, right: VIEW.right, top: VIEW.frameTop - 6 * R, bottom: VIEW.subBottom + 6 * R }, !!this.encl && !this.encl.pool);
     if (this.encl) this.buildEnclosureFrame(frame);
     else {
       s.add.image(VIEW.left - 6 * R, VIEW.frameTop - 11 * R, ensureHood(s, W + 12 * R, 14 * R)).setOrigin(0, 0).setDisplaySize(W + 12 * R, 14 * R).setDepth(40.5);
@@ -1246,6 +1256,8 @@ export class TankRenderer {
     }
 
     this.hoodGlow?.setAlpha(0.5 * lit);
+    const roomLight = Math.round(70 + 185 * lit);
+    this.room.setTint((roomLight << 16) | (Math.round(80 + 175 * lit) << 8) | Math.round(112 + 143 * lit));
     // Mulm settles on the bed with detritus; a gravel vac clears it.
     this.mulmImage?.setAlpha(mulmAlpha(t.water.detritus));
     // Hardscape: shade from the light map and a green-brown film as algae grows.
@@ -1272,15 +1284,17 @@ export class TankRenderer {
     const sel = this.selectedId ? this.agents.get(this.selectedId) : null;
     if (sel) {
       // A soft glowing pointer that floats above the animal (smooth, sub-pixel).
-      const bob = (this.calm ? 0.5 : 1) * Math.sin(this.time * 4) * 1.6 * RES;
+      // Drawn the same size however close the view is.
+      const u = RES / Math.max(1, this.scene.cameras.main.zoom / 1.4);
+      const bob = (this.calm ? 0.5 : 1) * Math.sin(this.time * 4) * 1.6 * u;
       const x = sel.x;
-      const y = sel.y - sel.height / 2 - 8 * RES + bob;
+      const y = sel.y - sel.height / 2 - 8 * u + bob;
       const g = this.selectRing;
-      g.fillStyle(0xfff27a, 0.18).fillCircle(x, y + 1.5 * RES, 6 * RES);
-      g.fillStyle(0x14141c, 0.85).fillTriangle(x - 5.2 * RES, y - 1.2 * RES, x + 5.2 * RES, y - 1.2 * RES, x, y + 5.4 * RES);
+      g.fillStyle(0xfff27a, 0.18).fillCircle(x, y + 1.5 * u, 6 * u);
+      g.fillStyle(0x14141c, 0.85).fillTriangle(x - 5.2 * u, y - 1.2 * u, x + 5.2 * u, y - 1.2 * u, x, y + 5.4 * u);
       if (this.smoothPlants) g.fillGradientStyle(0xfffbd0, 0xfffbd0, 0xf2c640, 0xf2c640, 1);
       else g.fillStyle(0xfff27a, 1);
-      g.fillTriangle(x - 4 * RES, y, x + 4 * RES, y, x, y + 4 * RES);
+      g.fillTriangle(x - 4 * u, y, x + 4 * u, y, x, y + 4 * u);
     } else if (this.selectedId && !this.getState().fish[this.selectedId]) {
       this.selectedId = null;
     }
@@ -1299,7 +1313,7 @@ export class TankRenderer {
     const flicker = this.calm ? 1 : 0.94 + Math.sin(this.time * 7) * 0.03 + Math.sin(this.time * 2.3) * 0.03;
     this.lampCone?.setAlpha(lit * flicker);
     this.baskGlow?.setAlpha(0.5 * lit * flicker);
-    this.uvbGlow?.setFillStyle(0xd8d0ff, 0.55 * lit);
+    this.uvbGlow?.setAlpha(0.5 * lit);
     if (this.dishGfx) {
       const x = VIEW.left + W * 0.8;
       const key = `${Math.round(tr.dish * 5)}|${Math.round(this.baseYAt(2, x))}`;
@@ -1483,7 +1497,13 @@ export class TankRenderer {
    * shrimp and frogs are hard to hit exactly with a finger, so a tap that
    * misses every sprite still picks the closest one in reach.
    */
+  /** Position along the tank (0 to 1) of a point in the picture: the inverse of decorX. */
+  tankX(px: number): number {
+    return (px - VIEW.left - 10 * RES) / (W - 20 * RES);
+  }
+
   selectNearest(x: number, y: number, radius: number): boolean {
+    if (this.editing) return false;
     let best: (FishAgent | CritterAgent) | null = null;
     let bd = radius;
     for (const a of this.agents.values()) {

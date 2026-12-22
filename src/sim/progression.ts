@@ -213,14 +213,14 @@ export const OBJECTIVES: ObjectiveDef[] = [
     id: 'first_feed',
     title: 'Feed a tank',
     hint: 'Walk up to a tank, press Z/Enter and choose Feed.',
-    reward: 0,
+    reward: 15,
     check: (s) => s.tankOrder.some((id) => s.tanks[id].lastFedMinute > 0),
   },
   {
     id: 'view_tank',
     title: 'Inspect an aquarium',
     hint: 'Choose View Tank from a tank menu to watch your fish up close.',
-    reward: 0,
+    reward: 15,
     check: (s) => !!s.objectives.view_tank?.progress,
   },
   {
@@ -241,7 +241,7 @@ export const OBJECTIVES: ObjectiveDef[] = [
     id: 'order_stock',
     title: 'Order new livestock',
     hint: 'Use the office PC (top right) to order fish from a supplier.',
-    reward: 0,
+    reward: 30,
     check: (s) => !!s.objectives.order_stock?.progress,
   },
   {
@@ -274,10 +274,10 @@ export const OBJECTIVES: ObjectiveDef[] = [
   },
   {
     id: 'money_1500',
-    title: 'Save up £1,500',
-    hint: 'Future expansions will need capital.',
+    title: 'Open the upstairs floor',
+    hint: 'Save £1,200, then choose Shop Progression at the office PC to build six new tanks.',
     reward: 0,
-    check: (s) => s.money >= 1500,
+    check: (s) => s.shopLevel >= 2,
   },
   ...SPECIALIST,
 ];

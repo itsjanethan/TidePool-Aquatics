@@ -41,6 +41,9 @@ export class Menu {
   el: HTMLElement;
   private list: HTMLElement;
   private hintEl: HTMLElement;
+  /** The longest hints, laid out invisibly, so the panel is always tall enough and rows never move as the hint changes. */
+  private hintRoom: HTMLElement;
+  private hintBox: HTMLElement;
   index = 0;
   private items: MenuItem[] = [];
   private rows: HTMLElement[] = [];
@@ -51,8 +54,10 @@ export class Menu {
       this.list.style.gridTemplateColumns = `repeat(${opts.columns}, 1fr)`;
       this.list.classList.add('menu-grid');
     }
-    this.hintEl = h('div', { class: 'menu-hint-line' });
-    this.el = h('div', { class: 'menu' }, this.list, this.hintEl);
+    this.hintEl = h('div', { class: 'menu-hint-text' });
+    this.hintRoom = h('div', { class: 'menu-hint-room', 'aria-hidden': 'true' });
+    this.hintBox = h('div', { class: 'menu-hint-line' }, this.hintEl, this.hintRoom);
+    this.el = h('div', { class: 'menu' }, this.list, this.hintBox);
     this.setItems(items, opts.startIndex);
   }
 
@@ -88,7 +93,9 @@ export class Menu {
       return row;
     });
     this.list.scrollTop = scrollTop;
-    this.hintEl.style.display = items.some((it) => it.hint) ? '' : 'none';
+    const hints = items.map((it) => it.hint ?? '').filter(Boolean).sort((a, b) => b.length - a.length);
+    this.hintBox.style.display = hints.length ? '' : 'none';
+    this.hintRoom.replaceChildren(...hints.slice(0, 2).map((t) => h('div', null, t)));
     let idx = keepIndex ?? this.index;
     idx = Math.max(0, Math.min(items.length - 1, idx));
     if (items[idx]?.header) idx = this.nextSelectable(idx, 1);

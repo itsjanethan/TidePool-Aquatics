@@ -7,13 +7,11 @@ import { APP_VERSION } from '../../version';
 
 export function showIntro(c: GameController): void {
   const s = c.state;
+  const touch = document.body.classList.contains('has-touch');
+  // Two short pages; everything else is taught by the arrow and the goals as it comes up.
   const lines = [
-    `Welcome to ${s.shopName}, ${s.playerName}! The previous owner left you ten tanks, a till and a lot of hungry fish.`,
-    'Walk with the arrow keys or WASD. Press Z, Enter or Space to interact, X to go back, and Esc for the menu. Press H (or the ? button) for Help any time.',
-    'Feed your fish, keep the water clean, and serve customers at the till. Customers with a "?" want your advice.',
-    'Tank C2 is brand new and has not cycled yet. Do not rush fish into it!',
-    'Save at the office PC in the top right. The shop also autosaves every morning when it opens.',
-    'Check the goal in the bottom corner if you are not sure what to do next. Good luck!',
+    `Welcome to ${s.shopName}, ${s.playerName}! I am leaving you ten tanks, a till and a lot of hungry fish.`,
+    `${touch ? 'Tap' : 'Click'} a tank to walk over and use it${touch ? '' : ' (or use the arrow keys and Z)'}. Follow the yellow arrow and you will be fine.`,
   ];
   let chain = Promise.resolve();
   for (const l of lines) chain = chain.then(() => c.ui.say('Letter from the old owner', l));
@@ -23,7 +21,7 @@ export function helpBody(): HTMLElement {
   const sec = (title: string, ...items: string[]) => h('div', { class: 'help-sec' }, h('div', { class: 'section-title' }, title), ...items.map((i) => h('div', { class: 'small' }, `• ${i}`)));
   return h('div', { class: 'help' },
     sec('Controls',
-      'Move: arrow keys / WASD / d-pad / left stick. Hold B to run in the store (X or Shift on a keyboard, B or X on a gamepad, B on screen). In menus B is Back. M (or the Map button) shows the whole floor. On touch screens, tap the floor to walk there.',
+      'Move: arrow keys / WASD / d-pad / left stick. Hold B to run in the store (X or Shift on a keyboard, B or X on a gamepad, B on screen). In menus B is Back. M (or the Map button) shows the whole floor. Or tap or click: the floor to walk there, a tank, person, till or PC to walk up and use it.',
       'Interact / confirm: Z, Enter, Space (gamepad A). Back: X, Backspace (gamepad B). Menu: Esc (Start).',
       'Facing a tank: F feeds it. T changes game speed. In a tank view: Q/E or Tab cycles fish, mouse clicks select.',
       'In menus with long details, Q / E scroll the details.',

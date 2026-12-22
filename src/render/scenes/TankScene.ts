@@ -12,6 +12,7 @@ import { TankRenderer } from '../tankRenderer';
 import { TankViewScreen } from '../../ui/screens/tankView';
 import { AquascapeScreen } from '../../ui/screens/aquascape';
 import { CANVAS_H, CANVAS_W } from '../res';
+import { TankCamera } from '../tankCamera';
 import { view } from '../view';
 
 export class TankScene extends Phaser.Scene {
@@ -47,10 +48,11 @@ export class TankScene extends Phaser.Scene {
     });
     // A tap that misses every sprite selects the nearest animal within about a fingertip (26 CSS px).
     this.input.on('pointerdown', (p: Phaser.Input.Pointer, over: Phaser.GameObjects.GameObject[]) => {
-      if (over.length) return;
+      if (over.length || this.tankRenderer.editing) return;
       if (!this.tankRenderer.selectNearest(p.worldX, p.worldY, (26 * view.k) / this.cameras.main.zoom)) this.tankRenderer.tapGlass(p.worldX, p.worldY);
     });
     this.input.on('pointermove', (p: Phaser.Input.Pointer) => this.tankRenderer.attract(p.worldX, p.worldY));
+    this.look = new TankCamera(this, () => !this.tankRenderer.editing, () => this.tankRenderer.selectedSpot());
     // Show any leftover food already in the water as settled pellets.
     this.overlay = new TankViewScreen(c, this);
     c.ui.push(this.overlay);
@@ -112,6 +114,12 @@ export class TankScene extends Phaser.Scene {
   }
 
   private lastFit = '';
+  private look!: TankCamera;
+
+  /** The zoom button. */
+  zoomStep(): void {
+    this.look.step();
+  }
 
   /**
    * Fits the tank to the canvas. Landscape: as large as fits, centred.
@@ -128,7 +136,10 @@ export class TankScene extends Phaser.Scene {
     const topPx = ((ui?.querySelector('.tv-top') as HTMLElement | null)?.offsetHeight ?? 0) * k;
     const barCss = (ui?.querySelector('.tv-bar') as HTMLElement | null)?.offsetHeight ?? 0;
     const portrait = ch > cw * 1.05;
-    const key = `${cw}x${ch}|${k}|${topPx}|${barCss}|${portrait}`;
+    // While decorating on a wide screen the list stands beside the tank, not over it.
+    const side = !portrait && this.tankRenderer.editing ? (document.querySelector('.aquascape-ui') as HTMLElement | null)?.dataset.side : undefined;
+    const sidePx = side ? Number(side) * k : 0;
+    const key = `${cw}x${ch}|${k}|${topPx}|${barCss}|${portrait}|${sidePx}|${this.look.key}`;
     if (key === this.lastFit) return;
     this.lastFit = key;
     if (cam.width !== cw || cam.height !== ch) cam.setSize(cw, ch);
@@ -138,19 +149,25 @@ export class TankScene extends Phaser.Scene {
       z = Math.min(cw / CANVAS_W, (ch - topPx) / CANVAS_H);
       top = -topPx / z;
     } else {
-      z = Math.min(cw / CANVAS_W, ch / CANVAS_H);
+      z = Math.min((cw - sidePx) / CANVAS_W, ch / CANVAS_H);
       top = CANVAS_H / 2 - ch / (2 * z);
     }
-    cam.setZoom(z);
-    cam.centerOn(CANVAS_W / 2, top + ch / (2 * z));
+    // Zoom and pan (pinch, wheel, drag) sit on top of the resting view.
+    const rest = { x: CANVAS_W / 2 + sidePx / (2 * z), y: top + ch / (2 * z) };
+    // On a tall screen the tank may grow downwards over part of the card's space.
+    const strip = Math.min((CANVAS_H * z) * this.look.zoom, ch * 0.66 - topPx);
+    const at = this.look.apply(rest, { w: cw / z, h: ch / z }, portrait ? { top: topPx / z, h: strip / z } : null);
+    cam.setZoom(z * this.look.zoom);
+    cam.centerOn(at.x, at.y);
     const root = document.documentElement.style;
     root.setProperty('--tank-top', `${Math.round((-top * z) / k)}px`);
-    root.setProperty('--tank-bottom', `${Math.round(((CANVAS_H - top) * z) / k)}px`);
+    root.setProperty('--tank-bottom', `${Math.round((portrait ? topPx + strip : (CANVAS_H - top) * z) / k)}px`);
     root.setProperty('--tv-bar-h', `${barCss}px`);
   }
 
   override update(_t: number, deltaMs: number): void {
     if (!controller.sim) return;
+    this.look.update(Math.min(0.1, deltaMs / 1000));
     this.fit();
     this.tankRenderer.update(Math.min(0.1, deltaMs / 1000));
     this.overlay?.tick(Math.min(0.1, deltaMs / 1000));

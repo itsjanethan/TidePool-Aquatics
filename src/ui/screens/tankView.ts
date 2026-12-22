@@ -55,7 +55,8 @@ export class TankViewScreen implements Screen {
       btn('Back', 'X', () => this.handle('back')),
     );
     this.hideBtn = h('button', { class: 'tv-btn tv-hide', title: 'Hide or show the tank view UI', onclick: (e: Event) => { e.stopPropagation(); this.toggleHidden(); } }, 'Hide UI');
-    this.el = h('div', { class: 'tank-view-ui' }, this.top, this.card, bar, this.hideBtn);
+    const zoom = h('button', { class: 'tv-btn tv-zoom', title: 'Look closer (or pinch, scroll, double tap)', onclick: (e: Event) => { e.stopPropagation(); this.scene.zoomStep(); } }, 'Zoom');
+    this.el = h('div', { class: 'tank-view-ui' }, this.top, this.card, bar, this.hideBtn, zoom);
     window.addEventListener('pointermove', this.onPointer);
     window.addEventListener('pointerdown', this.onPointer);
     this.refreshTop();

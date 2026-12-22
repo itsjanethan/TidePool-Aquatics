@@ -5,6 +5,7 @@ import Phaser from 'phaser';
 import type { FloorLayout, FloorTheme, PropPlacement } from '../../data/shopLayout';
 import { TILE } from '../../data/shopLayout';
 import { Rng } from '../../core/rng';
+import { paintBoards, paintRoomLight, paintRugs } from './shopRoom';
 import { makeTexture, noiseFill, outlineRect, px, shade, type Ctx } from './pixel';
 
 export const SHOP_PALETTE = {
@@ -103,7 +104,10 @@ export function makeFloorTexture(scene: Phaser.Scene, layout: FloorLayout, key =
         }
       }
     }
+    paintBoards(ctx, layout);
+    paintRugs(ctx, layout);
     drawStoreDetail(ctx, layout);
+    paintRoomLight(ctx, layout);
     if (layout.theme === 'shop') {
       // Window above the shelves and a wall clock + fish plaque.
       drawWindow(ctx, 20 * TILE + 4, 4);

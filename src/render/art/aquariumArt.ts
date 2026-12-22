@@ -193,6 +193,48 @@ export function landBedTexture(scene:Phaser.Scene,key:string,sub:string,w:number
   return key;
 }
 
+/**
+ * Photographic soil laid over the painted face of a paludarium's bank. It only
+ * covers what the bank already covers; roots are kept by lightening through.
+ * Damp and dark below the pool's water level, crumbly and lighter above it.
+ */
+export function soilFace(scene:Phaser.Scene,key:string,sub:string,waterY:number){
+  const bed=atlas.get(beds);
+  const tex=scene.textures.get(key) as Phaser.Textures.CanvasTexture;
+  if(!bed||!tex?.getContext||(tex.customData as {soil?:boolean}).soil)return;
+  (tex.customData as {soil?:boolean}).soil=true;
+  const w=tex.width,h=tex.height;
+  const layer=document.createElement('canvas');layer.width=w;layer.height=h;
+  const c=layer.getContext('2d')!;
+  c.imageSmoothingQuality='high';
+  const row=sub==='sand'||sub==='desert_clay'?1:sub==='river_pebbles'?3:2;
+  // Three courses of the same soil, flipped and offset so nothing repeats in line.
+  for(let i=0;i*110<h;i++){
+    c.save();
+    if(i%2){c.translate(w,0);c.scale(-1,1);}
+    c.drawImage(bed,140*(i%3),256*row+44,1180,190,0,i*110-8,w,130);
+    c.restore();
+  }
+  const g=c.createLinearGradient(0,0,0,h);
+  g.addColorStop(0,'rgba(120,78,44,.30)');
+  g.addColorStop(Math.min(.95,Math.max(.05,waterY/h)),'rgba(44,28,18,.30)');
+  g.addColorStop(1,'rgba(8,6,6,.80)');
+  c.fillStyle=g;c.fillRect(0,0,w,h);
+  // A wet band where the water stands.
+  const damp=c.createLinearGradient(0,waterY-10,0,waterY+26);
+  damp.addColorStop(0,'rgba(10,10,10,0)');damp.addColorStop(.5,'rgba(10,14,14,.42)');damp.addColorStop(1,'rgba(10,14,14,.18)');
+  c.fillStyle=damp;c.fillRect(0,waterY-10,w,h-waterY+10);
+  // Shade towards the back wall and the foot of the bank.
+  const side=c.createLinearGradient(0,0,w,0);
+  side.addColorStop(0,'rgba(0,0,0,.35)');side.addColorStop(.3,'rgba(0,0,0,0)');side.addColorStop(.8,'rgba(0,0,0,0)');side.addColorStop(1,'rgba(0,0,0,.4)');
+  c.fillStyle=side;c.fillRect(0,0,w,h);
+  const t=tex.getContext();
+  t.save();t.globalCompositeOperation='source-atop';
+  t.globalAlpha=.86;t.drawImage(layer,0,0);
+  t.restore();
+  tex.refresh();tex.setFilter(0);
+}
+
 /** A soft round glow (basking spot, lamp spill). */
 export function glowTexture(scene:Phaser.Scene){
   const key='tank:glow';

@@ -45,7 +45,8 @@ export type CustomerEvent =
   | { type: 'left'; customer: CustomerState; happy: boolean }
   | { type: 'needs_help'; customer: CustomerState }
   | { type: 'queued'; customer: CustomerState }
-  | { type: 'lost'; customer: CustomerState; reason: string };
+  | { type: 'lost'; customer: CustomerState; reason: string }
+  | { type: 'sold'; customer: CustomerState; total: number };
 
 // ---------------------------------------------------------------------------
 // Pricing
@@ -920,6 +921,7 @@ export function completeSale(state: GameState, ctx: CustomerContext, c: Customer
   c.basket = [];
   c.addOns = [];
   earn(state, finalTotal, `Sale to ${c.name}`);
+  ctx.onEvent?.({ type: 'sold', customer: c, total: finalTotal });
   state.today.fishSold += fishCount;
   state.today.customersServed += 1;
   state.stats.totalFishSold += fishCount;

@@ -82,6 +82,9 @@ input:focus { border-color: var(--accent); }
 .menu-list { overflow-y: auto; min-height: 0; flex: 1 1 auto; scrollbar-width: thin; overscroll-behavior: contain; }
 .menu-grid { display: grid; }
 .menu-hint-line { flex: 0 0 auto; min-height: 2.3em; font-size: max(var(--min-text), 0.82em); color: var(--ink-dim); border-top: calc(var(--px) * 1) solid var(--edge-in); margin-top: calc(var(--px) * 2); padding: calc(var(--px) * 2) calc(var(--px) * 3) 0; }
+.menu-hint-line { display: grid; }
+.menu-hint-text, .menu-hint-room, .menu-hint-room > * { grid-area: 1 / 1; }
+.menu-hint-room { display: grid; visibility: hidden; pointer-events: none; }
 .dialogue-choices .menu-hint-line { display: none; }
 .menu-item { position: relative; padding: calc(var(--px) * 1.5) calc(var(--px) * 3) calc(var(--px) * 1.5) calc(var(--px) * 9); cursor: pointer; display: flex; flex-wrap: wrap; justify-content: space-between; gap: calc(var(--px) * 3); }
 .menu-item.selected { background: var(--panel-2); }
@@ -157,7 +160,7 @@ input:focus { border-color: var(--accent); }
 
 /* Ideas from staff: a quiet badge, never a pop-up. */
 .hud-ideas {
-  position: absolute; top: calc(var(--px) * 47); right: calc(var(--px) * 4); pointer-events: auto; cursor: pointer; font: inherit; font-size: max(var(--min-text), 0.88em);
+  position: absolute; bottom: calc(var(--px) * 21); right: calc(var(--px) * 4); pointer-events: auto; cursor: pointer; font: inherit; font-size: max(var(--min-text), 0.88em);
   padding: calc(var(--px) * 1.5) calc(var(--px) * 4); background: var(--panel, #1c2244); color: var(--ink); border: calc(var(--px) * 1) solid var(--edge-in);
 }
 .hud-ideas.new { color: #14202c; background: var(--accent); border-color: #fff3c0; font-weight: 700; }
@@ -220,9 +223,11 @@ body.compact .hud-ideas { top: auto; bottom: calc(var(--px) * 3 + 2.6em + 52px);
 }
 
 /* Aquascape -------------------------------------------------------------- */
-.aquascape-ui { position: absolute; inset: 0; }
-.aq-panel { left: auto; right: calc(var(--px) * 18); top: calc(var(--px) * 40); transform: none; min-width: calc(var(--px) * 170); max-width: calc(var(--px) * 190); max-height: calc(var(--px) * 236); font-size: max(var(--min-text), 0.85em); }
-.aq-info { padding: 0 calc(var(--px) * 2) calc(var(--px) * 2); }
+/* Clear of the canvas, so things can be picked up in the tank itself. */
+#screens > .aquascape-ui { position: absolute; inset: 0; pointer-events: none; }
+.aquascape-ui > * { pointer-events: auto; }
+.aq-panel { left: auto; right: calc(var(--px) * 18); top: calc(var(--px) * 40); transform: none; min-width: calc(var(--px) * 170); max-width: calc(var(--px) * 190); height: calc(100% - var(--px) * 66); max-height: calc(var(--px) * 250); font-size: max(var(--min-text), 0.85em); }
+.aq-info { padding: calc(var(--px) * 2); border-top: calc(var(--px) * 1) solid var(--edge-in); }
 .aq-hint {
   position: absolute; left: calc(var(--px) * 10); right: calc(var(--px) * 10); bottom: calc(var(--px) * 24); text-align: center; background: rgba(248, 246, 236, 0.95);
   color: #2a2a38; font-size: max(var(--min-text), 0.8em); padding: calc(var(--px) * 2) calc(var(--px) * 4); border: calc(var(--px) * 1) solid #20203a;
@@ -322,7 +327,7 @@ body.reduce-motion .toast, body.reduce-motion .hud-saved, body.reduce-motion .ta
 .help-symbol { font-size: 1.6em; color: var(--accent); margin-bottom: calc(var(--px) * 2); }
 .menu-item.locked .menu-right { color: var(--warn); }
 .hud-help {
-  position: absolute; top: calc(var(--px) * 30); right: calc(var(--px) * 4); pointer-events: auto; cursor: pointer;
+  position: absolute; bottom: calc(var(--px) * 3); right: calc(var(--px) * 4); pointer-events: auto; cursor: pointer;
   width: calc(var(--px) * 14); height: calc(var(--px) * 14); line-height: calc(var(--px) * 13); text-align: center;
   background: var(--panel, #1c2244); color: var(--accent); border: calc(var(--px) * 1) solid var(--edge-in); font-weight: 700;
 }
@@ -371,7 +376,7 @@ body.has-touch .tv-btn, body.has-touch #ui button { min-height: 44px; }
 body.has-touch .hud-help, body.has-touch .hud-map { width: 44px; height: 44px; line-height: 42px; }
 
 .hud-map {
-  position: absolute; top: calc(var(--px) * 30); right: calc(var(--px) * 21); pointer-events: auto; cursor: pointer;
+  position: absolute; bottom: calc(var(--px) * 3); right: calc(var(--px) * 21); pointer-events: auto; cursor: pointer;
   min-width: calc(var(--px) * 14); height: calc(var(--px) * 14); line-height: calc(var(--px) * 13); text-align: center; padding: 0 calc(var(--px) * 2);
   background: var(--panel, #1c2244); color: var(--ink); border: calc(var(--px) * 1) solid var(--edge-in);
 }
@@ -431,9 +436,12 @@ body.compact.portrait .tv-card.tv-card-empty { display: grid !important; gap: 6p
 .menu-item.nfs .menu-right, .menu-item.nfs.selected .menu-right { color: var(--blue); }
 
 /* Aquascape explanations --------------------------------------------------- */
-.aq-info { max-height: calc(var(--px) * 125); flex: 0 0 auto; overflow-y: auto; touch-action: pan-y; }
-body.compact.portrait .aq-info { max-height: 22vh; }
-body.compact.landscape .aq-info { max-height: 40vh; }
+/* A fixed share of the panel, under the list: what it says can change without moving a single row. */
+.aq-info { height: 38%; flex: 0 0 auto; overflow-y: auto; touch-action: pan-y; }
+.aq-panel > .menu { flex: 1 1 0; }
+.aq-panel .menu-hint-line { display: none; }
+body.compact .aq-info { height: 30%; }
+body.compact .aq-panel { height: auto; }
 .aq-panel > .menu { min-height: calc(var(--px) * 50); }
 .aq-ex { display: grid; gap: calc(var(--px) * 1); line-height: 1.25; }
 .aq-ex-score b { color: var(--accent); }
@@ -455,7 +463,10 @@ body.compact.landscape .aquascape-ui.placing .aq-hint { top: 4px; bottom: 4px; l
 /* The details sit on the side away from the item being placed, so it stays in view. */
 body.compact.landscape .aquascape-ui.placing.ghost-right .aq-hint { left: 4px; right: auto; }
 /* Larger screens: details along the top of the tank, leaving the bed and rockwork visible. */
-body:not(.compact) .aquascape-ui.placing .aq-hint { bottom: auto; top: calc(var(--px) * 24); }
+/* Desktop: a column beside the tank holds the list, then the placing details. The tank view makes room for it. */
+body:not(.compact) .aq-panel { right: calc(var(--px) * 4); top: calc(var(--px) * 24); height: calc(100% - var(--px) * 48); max-height: none; width: calc(var(--px) * 176); min-width: 0; }
+body:not(.compact) .aq-hint { bottom: auto; top: calc(var(--px) * 24); left: calc(var(--px) * 6); right: calc(var(--px) * 188); }
+body:not(.compact) .aquascape-ui.placing .aq-hint { left: auto; right: calc(var(--px) * 4); width: calc(var(--px) * 176); }
 
 .aquascape-ui.placing .aq-hint { text-align: left; }
 .aquascape-ui.placing .aq-place-buttons { justify-content: flex-start; }
@@ -585,3 +596,11 @@ body.compact.landscape .tank-view-ui .tv-card {top:55px;max-height:calc(100% - v
  .lens-head strong {font-size:13px;}
  .lens-head>div {padding:8px 11px;}
 }
+
+/* Zoom sits above Hide UI on wide screens and at the tank's corner on tall ones. */
+.tank-view-ui .tv-zoom { position: absolute; right: calc(var(--px) * 4); bottom: calc(var(--tv-bar-h, 60px) + 52px); font-size: 12px; pointer-events: auto; }
+.tank-view-ui.tv-hidden .tv-zoom { opacity: 0.35; }
+body.compact.portrait .tank-view-ui .tv-zoom { bottom: auto; right: 10px; top: calc(var(--tank-bottom, 60%) - 54px); background: #061c21c4; }
+body.compact.portrait .tank-view-ui .tv-card { padding-top: 18px; }
+/* Messages drop in below the tank on tall phones, not over the fish. */
+body.compact.portrait #ui:has(.tank-view-ui) #toasts { padding-top: calc(var(--tank-bottom, 40%) + 6px); }

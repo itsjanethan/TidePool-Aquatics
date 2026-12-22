@@ -83,7 +83,7 @@ export function deviceSettingsItems(refresh: () => void): MenuItem[] {
     { label: 'Font', right: p.font === 'pixel' ? 'Pixel' : 'Readable', hint: 'Readable uses your device font for long text. Remembered on this device.', onLeft: font, onRight: font, action: font },
     { label: 'Store camera', right: p.camera === 'near' ? 'Close' : 'Whole floor', hint: 'Close follows you; Whole floor shows the full floor. M or the Map button switches in the store.', onLeft: cam, onRight: cam, action: cam },
   ];
-  if (touch) items.push({ label: 'Tap to move', right: p.tapToMove ? 'On' : 'Off', hint: 'Tap the floor to walk there. Tap what you are facing to use it.', onLeft: tap, onRight: tap, action: tap });
+  items.push({ label: touch ? 'Tap to move' : 'Click to move', right: p.tapToMove ? 'On' : 'Off', hint: 'Pick a spot to walk there, or a tank, person, till or PC to walk up and use it.', onLeft: tap, onRight: tap, action: tap });
   return items;
 }
 

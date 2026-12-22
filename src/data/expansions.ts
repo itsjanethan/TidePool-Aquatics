@@ -44,8 +44,8 @@ export const EXPANSIONS: ExpansionDef[] = [
   {
     id: 'coldwater', level: 2, floor: 'upstairs', name: 'Coldwater & Temperate Floor',
     blurb: 'Open the upstairs room: six big unheated tanks for hardy temperate fish.',
-    cost: 900, rent: 12,
-    requires: { reputation: 45, customersServed: 40, capital: 1000, objectives: ['serve_10', 'rep_50'] },
+    cost: 1000, rent: 12,
+    requires: { reputation: 45, customersServed: 40, capital: 1200, objectives: ['serve_10', 'rep_50'] },
     unlocks: ['Upstairs floor with 6 large tanks (200L and 300L)', 'Medaka, rosy barb, hillstream loach and paradise fish', 'Better job applicants'],
     tanks: [
       { id: 'U1', sizeId: 't200', heater: null, filter: 'canister', substrate: 'river_pebbles', background: 'rocky', decor: [['river_stone', 0.3, 1], ['vallisneria', 0.8, 0]] },
@@ -59,8 +59,8 @@ export const EXPANSIONS: ExpansionDef[] = [
   {
     id: 'advanced', level: 3, floor: 'marine', name: 'Advanced Aquatics & Marine',
     blurb: 'A specialist floor: soft-water tropicals and the shop\'s first marine systems.',
-    cost: 2600, rent: 20,
-    requires: { reputation: 55, customersServed: 120, capital: 2900, objectives: ['aquascape'], fishBred: 15, knowledge: 55 },
+    cost: 1900, rent: 20,
+    requires: { reputation: 55, customersServed: 120, capital: 2300, objectives: ['aquascape'], fishBred: 15, knowledge: 55 },
     unlocks: ['Specialist floor with 6 tanks, 3 of them marine', 'German blue ram, clownfish, royal gramma and Banggai cardinal', 'Marine supplies: salt, RO water, live rock and skimmers'],
     tanks: [
       { id: 'M1', sizeId: 't200', heater: 'heater_300', setpoint: 25, filter: 'canister', substrate: 'sand', background: 'blue', waterType: 'marine', decor: [['live_rock', 0.3, 1], ['live_rock', 0.7, 1]] },
