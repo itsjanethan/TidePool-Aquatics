@@ -3,12 +3,13 @@
     python3 scripts/art/make_layers.py
 
 Reads src/render/observe/textures/planted.webp and biomes.webp and writes
-src/render/tank/art/*.webp. Needs Pillow and numpy. Re-run only when the source
+src/render/tank/art/*.webp. Needs Pillow, numpy and scipy. Re-run only when the source
 art changes; the results are committed.
 """
 from pathlib import Path
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
+from scipy import ndimage
 
 ROOT = Path(__file__).resolve().parents[2]
 SRC = ROOT / 'src/render/observe'
@@ -133,6 +134,16 @@ wall('wall_cork', (236, bh + 118, 620, bh + 352), (1356, 822), (2.7, 2.25, 1.95)
 reef = np.asarray(biomes.crop((bw, 0, bw * 2, bh))).astype(np.float32) / 255
 
 
+def largest(a):
+    """Keeps the reef itself and drops anything floating free of it, such as the lit surface."""
+    lab, n = ndimage.label(a > 0.12)
+    if n < 2:
+        return a
+    size = ndimage.sum(np.ones_like(lab), lab, range(1, n + 1))
+    keep = ndimage.binary_dilation(lab == 1 + int(np.argmax(size)), iterations=3)
+    return a * keep
+
+
 def flank(name, box, inner_left):
     x0, y0, x1, y1 = box
     c = reef[y0:y1, x0:x1].copy()
@@ -145,7 +156,7 @@ def flank(name, box, inner_left):
     x = np.arange(w)[None, :]
     a = a * (smooth(0, 40, x) if inner_left else smooth(0, 40, w - x)) * smooth(0, 24, h - np.arange(h)[:, None])
     c = np.asarray(Image.fromarray((c * 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(0.8))).astype(np.float32) / 255
-    save(name, c * np.array([0.78, 0.9, 1.0]) + np.array([0, 0.02, 0.05]), a)
+    save(name, c * np.array([0.78, 0.9, 1.0]) + np.array([0, 0.02, 0.05]), largest(a))
 
 
 flank('reef_left', (0, 84, 372, bh - 4), False)

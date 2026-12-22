@@ -15,6 +15,7 @@
  * With WebGL the body is a live strip (render/strip.ts, render/swim.ts). The
  * Canvas renderer falls back to a sheet of painted frames.
  */
+import { fishGait } from './gait';
 import Phaser from 'phaser';
 import { clamp, lerp } from '../core/math';
 import { visualRng as rng } from '../core/rng';
@@ -110,6 +111,8 @@ export class FishAgent {
   z: number;
   heading = 1;
   mode: FishMode = 'cruise';
+  /** Current rise from the species' gait, as a share of body height. */
+  private sway = 0;
   modeT = 0;
   tx = 0;
   ty = 0;
@@ -678,7 +681,9 @@ export class FishAgent {
       rot = pitch * this.heading;
     }
     const sickTilt = f.health < 35 ? Math.sin(time * 1.5 + this.phase) * 0.25 : 0;
-    this.sprite.rotation = lerp(this.sprite.rotation, rot + sickTilt, Math.min(1, dt * (this.onGlass ? 2 : 5)));
+    const gait = this.onGlass || this.turnT >= 0 ? { roll: 0, lift: 0 } : fishGait(this.sp.id, time, this.phase * 3, spd / Math.max(1, maxSpeed));
+    this.sway = lerp(this.sway, gait.lift, Math.min(1, dt * 6));
+    this.sprite.rotation = lerp(this.sprite.rotation, rot + sickTilt + gait.roll, Math.min(1, dt * (this.onGlass ? 2 : 7)));
 
     // Light: shade from plants and floating cover, water depth, distance, stress pallor, night.
     const light = world.lightAt(this.x, this.y);
@@ -690,7 +695,7 @@ export class FishAgent {
     const bl = Math.round(255 * clamp(k + pale * 0.35 + depthDim * 0.5, 0, 1));
     this.sprite.setTint((r << 16) | (g << 8) | bl);
     this.sprite.setFlipY(false);
-    this.sprite.setPosition(this.x, this.y);
+    this.sprite.setPosition(this.x, this.y + this.sway * this.height);
     this.sprite.setDepth(10 + this.z * 9);
     if (this.strip) this.drawBody(this.strip, dt, spd / Math.max(1, maxSpeed), hovering, urgent, depthScale, r / 255, g / 255, bl / 255);
   }
@@ -727,7 +732,7 @@ export class FishAgent {
       strip.place(i, x + bank, -h + flutter, x - bank, h + flutter * 0.6, rgb(r * k * 1.08, g * k * 1.08, b * k * 1.06), rgb(r * k * 0.74, g * k * 0.8, b * k * 0.88));
     }
     this.fade = Math.min(1, this.fade + dt * 2.5);
-    strip.rope.setPosition(this.x, this.y).setRotation(this.sprite.rotation).setScale(scale).setDepth(this.sprite.depth).setAlpha(this.fade);
+    strip.rope.setPosition(this.x, this.y + this.sway * this.height).setRotation(this.sprite.rotation).setScale(scale).setDepth(this.sprite.depth).setAlpha(this.fade);
   }
 
   destroy(): void {

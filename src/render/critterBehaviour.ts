@@ -7,6 +7,7 @@
  * food that has settled. Movement speed and habits come from the species'
  * behaviour data.
  */
+import { critterSquash } from './gait';
 import Phaser from 'phaser';
 import { clamp, lerp } from '../core/math';
 import { visualRng as rng } from '../core/rng';
@@ -218,6 +219,9 @@ export class CritterAgent {
     this.modeT = rng.range(6, 16) / (0.4 + b.restlessness);
   }
 
+  /** Rotation from where it is standing, before the walk's own rocking. */
+  private lean = 0;
+
   update(dt: number, world: CritterWorld, _time: number): void {
     const f = this.fish;
     const S = world.scale;
@@ -328,12 +332,14 @@ export class CritterAgent {
     const glass = this.onGlass && this.mode === 'climb';
     const zT = glass ? 0 : this.z;
     const depthScale = 0.8 + 0.2 * zT;
-    this.sprite.scaleX = (this.heading * depthScale) / this.det;
-    this.sprite.scaleY = depthScale / this.det;
+    const q = critterSquash({ kind: this.kind, moving, leap: this.leap?.p ?? null, crouch: this.crouch, time: _time, seed: this.z * 40 });
+    this.sprite.scaleX = (this.heading * depthScale * q.x) / this.det;
+    this.sprite.scaleY = (depthScale * q.y) / this.det;
     // Snails on the glass turn to face the way they glide (up or down).
     const climbing = glass && Math.abs(this.ty - this.y) > 4 * S;
     const rot = climbing ? (this.ty < this.y ? -Math.PI / 2 : Math.PI / 2) * this.heading * 0.9 : 0;
-    this.sprite.rotation = lerp(this.sprite.rotation, rot, Math.min(1, dt * 3));
+    this.lean = lerp(this.lean, rot, Math.min(1, dt * 3));
+    this.sprite.rotation = this.lean + q.roll;
     const light = world.lightAt(this.x, this.y - this.height * 0.5);
     const k = clamp(0.5 + 0.5 * light - 0.14 * (1 - zT) - (world.lightsOn ? 0 : 0.2), 0.25, 1.05);
     const c = Math.round(255 * k);
