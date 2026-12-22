@@ -18,7 +18,7 @@ export function example(speciesId: string, morphId: string, sex: Sex = 'male'): 
 
 /** A framed portrait that paints itself when first seen. */
 export function portrait(speciesId: string, morphId: string, sex?: Sex): HTMLElement {
-  const box = h('div', { class: 'portrait' });
+  const box = h('div', { class: 'thumb' });
   const paint = () => box.replaceChildren(...specimen(example(speciesId, morphId, sex)).childNodes);
   if (typeof IntersectionObserver === 'undefined') paint();
   else {

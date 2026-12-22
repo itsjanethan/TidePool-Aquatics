@@ -3,6 +3,7 @@ import type { GameController } from '../game/GameController';
 import { formatMoney } from '../core/math';
 import { currentObjective } from '../sim/progression';
 import { openProposals, unseenProposals } from '../sim/proposals';
+import { queueCustomers } from '../sim/customers';
 import { overallReputation, repStars } from '../sim/reputation';
 import { clockString, dateString, isShopOpen } from '../sim/time';
 import { h } from './dom';
@@ -19,6 +20,7 @@ export class Hud {
   private mapBtn: HTMLElement;
   private idleBadge: HTMLElement;
   private ideas: HTMLElement;
+  private till: HTMLElement;
   private savedTimer: ReturnType<typeof setTimeout> | null = null;
   private last = '';
   private promptText: string | null = null;
@@ -38,8 +40,9 @@ export class Hud {
       h('small', null, 'Esc menu: Resume Business'),
     );
     this.idleBadge.style.display = 'none';
-    this.ideas = h('button', { class: 'hud-ideas', type: 'button', title: 'Ideas from your staff', onclick: (e: Event) => { e.stopPropagation(); c.openIdeas(); } });
-    this.el = h('div', { class: 'hud' }, this.left, this.right, this.goal, this.prompt, this.saved, this.mapBtn, this.helpBtn, this.idleBadge, this.ideas);
+    this.till = h('button', { class: 'hud-chip hud-till', type: 'button', title: 'Walk to the till and serve', onclick: (e: Event) => { e.stopPropagation(); c.goToTill(); } });
+    this.ideas = h('button', { class: 'hud-chip hud-ideas', type: 'button', title: 'Ideas from your staff', onclick: (e: Event) => { e.stopPropagation(); c.openIdeas(); } });
+    this.el = h('div', { class: 'hud' }, this.left, this.right, this.goal, this.prompt, this.saved, this.mapBtn, this.helpBtn, this.idleBadge, h('div', { class: 'hud-chips' }, this.till, this.ideas));
     c.ui.hudLayer.appendChild(this.el);
     this.show(false);
   }
@@ -75,7 +78,8 @@ export class Hud {
     const obj = currentObjective(s);
     const open_ = openProposals(s).length;
     const fresh = unseenProposals(s);
-    const key = `${getPrefs().camera}|${Math.floor(s.minute)}|${s.money}|${stars}|${obj?.id}|${s.settings.speed}|${this.c.paused}|${!!s.idle}|${open_}|${fresh}`;
+    const waiting = s.idle || this.c.atTill ? 0 : queueCustomers(s).filter((q) => q.phase === 'queueing').length;
+    const key = `${getPrefs().camera}|${Math.floor(s.minute)}|${s.money}|${stars}|${obj?.id}|${s.settings.speed}|${this.c.paused}|${!!s.idle}|${open_}|${fresh}|${waiting}`;
     if (key === this.last) return;
     this.last = key;
     this.left.innerHTML = '';
@@ -90,6 +94,8 @@ export class Hud {
       h('div', null, h('span', { class: 'stars' }, starStr), s.idle ? ' IDLE' : ` ${s.settings.speed}x${this.c.paused ? ' ❚❚' : ''}`),
     );
     this.idleBadge.style.display = s.idle ? '' : 'none';
+    this.till.style.display = waiting ? '' : 'none';
+    this.till.textContent = `${waiting} at the till`;
     this.ideas.style.display = open_ && !s.idle ? '' : 'none';
     this.ideas.classList.toggle('new', fresh > 0);
     this.ideas.textContent = fresh ? `${fresh} new idea${fresh > 1 ? 's' : ''}` : `${open_} idea${open_ > 1 ? 's' : ''}`;

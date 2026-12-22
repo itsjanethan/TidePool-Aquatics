@@ -159,6 +159,7 @@ export class ShopScene extends Phaser.Scene {
     c.ui.worldLayer.appendChild(this.queueLabel);
 
     c.worldInput = (a) => this.onAction(a);
+    c.walkToTill = () => this.goToTill();
     // Scene event emitters outlive a stop/start, so every listener added here
     // is removed on shutdown (otherwise they stack up each time the scene starts).
     const onWake = () => {
@@ -228,6 +229,7 @@ export class ShopScene extends Phaser.Scene {
     const s = c.state;
     this.clock += dt;
     const canMove = !c.ui.isBlocking();
+    c.atTill = this.atTill();
 
     // Player movement (grid based, GBA style: tap to turn, hold to walk).
     if (this.move) {
@@ -485,7 +487,7 @@ export class ShopScene extends Phaser.Scene {
     const worldW = this.layout.width * TILE;
     const worldH = this.layout.height * TILE;
     const touch = typeof document !== 'undefined' && document.body.classList.contains('has-touch');
-    const z = shopZoom(getPrefs().camera, worldW, worldH, cw, ch, view.k, touch ? 2.25 : 2);
+    const z = shopZoom(getPrefs().camera, worldW, worldH, cw, ch, view.k, touch ? 1.9 : 2);
     if (cam.zoom !== z) {
       cam.setZoom(z);
       snap = true;
@@ -511,6 +513,22 @@ export class ShopScene extends Phaser.Scene {
     cam.centerOn(cx, cy);
     const css = z / view.k;
     setLabelTransform(css, (vw / 2 - cx) * css, (vh / 2 - cy) * css);
+  }
+
+  /** Walks behind the counter from wherever the player is on this floor, then serves. */
+  private goToTill(): void {
+    const s = controller.state;
+    const till = this.layout.till;
+    if (!till) {
+      controller.ui.toast('The till is on the ground floor.', 'info', 2500);
+      return;
+    }
+    const plan = planTapPath(this.grid, { x: Math.round(s.player.x), y: Math.round(s.player.y) }, till, [{ x: till.x, y: till.y, face: 'down' }]);
+    if (!plan) return;
+    this.path = plan.path;
+    this.pathFace = plan.face;
+    this.useOnArrival = true;
+    this.marker.setPosition(till.x * TILE + 8, till.y * TILE + 8).setVisible(true);
   }
 
   /** Tap or click to move: walk to the spot, or walk up to a tank, person, till or PC and use it. */

@@ -1,7 +1,7 @@
 /** The collection book: every species and variety, found or still to find. */
 import { SPECIES } from '../../data/species';
 import type { GameController } from '../../game/GameController';
-import { COLLECTION_STEPS, nextCollectionStep, TOTAL_VARIETIES, varietiesFound } from '../../sim/collection';
+import { claimCollection, COLLECTION_STEPS, nextCollectionStep, TOTAL_VARIETIES, varietiesFound } from '../../sim/collection';
 import { speciesAvailable } from '../../sim/proposals';
 import { h, meter } from '../dom';
 import { portrait } from '../portraits';
@@ -10,6 +10,7 @@ type Page = 'all' | 'found' | 'missing';
 
 export function openCollection(c: GameController): void {
   const s = c.state;
+  for (const step of claimCollection(s)) c.ui.toast(`Collection reward: ${step.title} (+£${step.reward})`, 'good');
   let page: Page = 'all';
   const cards = (): HTMLElement[] => SPECIES.flatMap((sp) => {
     const d = s.collection?.[sp.id];
@@ -25,7 +26,7 @@ export function openCollection(c: GameController): void {
       h('div', { class: 'col-row' }, ...sp.morphs.map((m) => {
         const got = d?.morphs.includes(m.id);
         return h('div', { class: `col-card ${got ? '' : 'unknown'}`, title: got ? m.name : 'Not kept yet' },
-          got ? portrait(sp.id, m.id) : h('div', { class: 'portrait blank' }, '?'),
+          got ? portrait(sp.id, m.id) : h('div', { class: 'thumb blank' }, '?'),
           h('div', { class: 'col-name' }, got ? m.name : m.weight < 0.25 ? 'A rare one' : '???'));
       })),
       d ? h('div', { class: 'col-badges' }, badge(d.bred, 'Bred here', 'Breed this species in your shop'), badge(d.raised, 'Raised', 'Raise home-bred young to adulthood'), badge(d.photographed, 'Photographed', 'Follow one in Observe 3D')) : null)];

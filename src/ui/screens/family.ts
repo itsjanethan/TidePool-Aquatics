@@ -11,7 +11,7 @@ export function openFamily(c: GameController, f: FishEntity): void {
   const s = c.state;
   const fam = familyOf(s, f);
   const node = (card: LineageCard | null, role: string, self = false): HTMLElement => {
-    if (!card) return h('div', { class: 'fam-card unknown' }, h('div', { class: 'portrait blank' }, '?'), h('div', { class: 'small dim' }, role));
+    if (!card) return h('div', { class: 'fam-card unknown' }, h('div', { class: 'thumb blank' }, '?'), h('div', { class: 'small dim' }, role));
     const here = s.fish[card.id];
     const look = getMorph(getSpecies(card.speciesId), card.morphId).name;
     return h('div', { class: `fam-card ${self ? 'self' : ''}` },

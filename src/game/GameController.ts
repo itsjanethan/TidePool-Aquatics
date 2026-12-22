@@ -234,6 +234,15 @@ export class GameController {
     }
   }
 
+  /** Set by the shop scene: walks the player behind the counter and serves. */
+  walkToTill: (() => void) | null = null;
+  /** The player is already standing at the till. */
+  atTill = false;
+
+  goToTill(): void {
+    if (this.inGame && !this.ui.isBlocking()) this.walkToTill?.();
+  }
+
   openIdeas(): void {
     if (this.inGame && !this.ui.isBlocking()) openProposalList(this);
   }

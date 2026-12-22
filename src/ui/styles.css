@@ -159,13 +159,15 @@ input:focus { border-color: var(--accent); }
 }
 
 /* Ideas from staff: a quiet badge, never a pop-up. */
-.hud-ideas {
-  position: absolute; bottom: calc(var(--px) * 21); right: calc(var(--px) * 4); pointer-events: auto; cursor: pointer; font: inherit; font-size: max(var(--min-text), 0.88em);
-  padding: calc(var(--px) * 1.5) calc(var(--px) * 4); background: var(--panel, #1c2244); color: var(--ink); border: calc(var(--px) * 1) solid var(--edge-in);
+.hud-chips { position: absolute; bottom: calc(var(--px) * 21); right: calc(var(--px) * 4); display: grid; gap: calc(var(--px) * 3); justify-items: end; pointer-events: none !important; }
+.hud-chip {
+  pointer-events: auto; cursor: pointer; font: inherit; font-size: max(var(--min-text), 0.88em); padding: calc(var(--px) * 1.5) calc(var(--px) * 4);
+  background: var(--panel, #1c2244); color: var(--ink); border: calc(var(--px) * 1) solid var(--edge-in);
 }
 .hud-ideas.new { color: #14202c; background: var(--accent); border-color: #fff3c0; font-weight: 700; }
-.hud-ideas:hover { filter: brightness(1.12); }
-body.compact .hud-ideas { top: auto; bottom: calc(var(--px) * 3 + 2.6em + 52px); right: calc(var(--px) * 4); }
+.hud-till { color: #10241a; background: #8ae6a2; border-color: #d8ffe2; font-weight: 700; }
+.hud-chip:hover { filter: brightness(1.12); }
+body.compact .hud-chips { bottom: calc(var(--px) * 3 + 2.6em + 54px); }
 
 /* Toasts ----------------------------------------------------------------- */
 #toasts { display: flex; flex-direction: column; align-items: flex-end; justify-content: flex-start; padding: calc(var(--px) * 34) calc(var(--px) * 4) 0; gap: calc(var(--px) * 2); pointer-events: none !important; }
@@ -606,9 +608,9 @@ body.compact.portrait .tank-view-ui .tv-card { padding-top: 18px; }
 body.compact.portrait #ui:has(.tank-view-ui) #toasts { padding-top: calc(var(--tank-bottom, 40%) + 6px); }
 
 /* Collection, family trees and the travelling dealer ---------------------- */
-.portrait { display: grid; place-items: center; height: 74px; border-radius: 8px; background: radial-gradient(circle at 50% 42%, #2b7f86, #0d2c36 78%); overflow: hidden; }
-.portrait canvas { max-width: 92%; max-height: 66px; width: auto; height: auto; }
-.portrait.blank { background: #10142a; color: #3c4470; font-size: 26px; font-weight: 700; }
+.thumb { display: grid; place-items: center; height: 74px; border-radius: 8px; background: radial-gradient(circle at 50% 42%, #2b7f86, #0d2c36 78%); overflow: hidden; }
+.thumb canvas { max-width: 92%; max-height: 66px; width: auto; height: auto; }
+.thumb.blank { background: #10142a; color: #3c4470; font-size: 26px; font-weight: 700; }
 .panel.book .panel-body { max-height: none; flex: 1 1 auto; min-height: 0; }
 .panel.book { height: min(92%, 820px); }
 .panel.book > .menu { flex: 0 0 auto; max-height: 40%; }
@@ -633,8 +635,8 @@ body.compact.portrait #ui:has(.tank-view-ui) #toasts { padding-top: calc(var(--t
 .fam-card.unknown { opacity: 0.6; }
 .fam-name { padding-top: 4px; overflow-wrap: anywhere; }
 .visitor { display: grid; grid-template-columns: minmax(150px, 220px) 1fr; gap: 14px; align-items: start; }
-.visitor .portrait { height: 130px; }
-.visitor .portrait canvas { max-height: 118px; }
+.visitor .thumb { height: 130px; }
+.visitor .thumb canvas { max-height: 118px; }
 .menu-item.gold .menu-label { color: var(--accent); }
 .report-best { color: #14202c; background: var(--accent); font-weight: 700; padding: 3px 8px; margin: 6px 0; text-align: center; }
 .soon { padding: 2px 0 2px 14px; position: relative; }
