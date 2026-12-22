@@ -452,7 +452,7 @@ export interface StaffApplicant {
   intro: string;
 }
 
-export type ProposalKind = 'stock' | 'aquascape';
+export type ProposalKind = 'stock' | 'aquascape' | 'retail';
 export type ProposalStatus = 'pending' | 'approved' | 'declined' | 'snoozed';
 
 /** A recommendation a staff member brings to the player for approval. */
@@ -466,11 +466,14 @@ export interface StaffProposal {
   snoozeUntil?: number;
   /** Delivered in person (staff walked over); otherwise waits at the PC. */
   delivered: boolean;
+  /** The player has opened it in the Ideas inbox. */
+  seen?: boolean;
   title: string;
   reason: string;
   warnings: string[];
   stock?: { speciesId: string; quantity: number; supplierId: string; tankId: string; unitCost: number };
   aquascape?: { tankId: string; defId: string; x: number; layer: 0 | 1 | 2; cost: number; fixes: string };
+  retail?: { itemId: string; quantity: number; cost: number };
 }
 
 export interface GameState {
@@ -537,6 +540,8 @@ export interface GameState {
   applicants: { day: number; list: StaffApplicant[] };
   /** Staff recommendations awaiting a decision (save v3). */
   proposals: StaffProposal[];
+  /** Allowance for staff to restock livestock without asking (absent or 0 = ask every time). */
+  restock?: { perDay: number; day: number; spent: number };
   /** Shop level 1..4 (save v3). */
   shopLevel: number;
   /** Retail equipment stock by item id (save v3). Dry goods stay in dryGoods. */

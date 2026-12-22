@@ -4,6 +4,7 @@
  * growth, ID collisions, broken pregnancies, impossible chemistry and
  * negative or duplicated inventory. Run with --silent=false to see the stats.
  */
+import { hourOf } from '../src/sim/time';
 import { describe, expect, it } from 'vitest';
 import { runBot } from './helpers/bot';
 import { serialize, deserialize } from '../src/sim/save';
@@ -91,7 +92,7 @@ describe('long-run simulation', () => {
 describe('long-run with staff and every floor', () => {
   it('100 days run by staff alone (proposals approved each morning)', async () => {
     const { world, hire } = await import('./helpers/world');
-    const { approveProposal, openProposals } = await import('../src/sim/staff');
+    const { approveProposal, openProposals } = await import('../src/sim/proposals');
     const { buyFoodTub } = await import('../src/sim/supplier');
     const { buildWalkGrid } = await import('../src/data/shopLayout');
     const { getFloorLayout } = await import('../src/data/floors');
@@ -109,10 +110,13 @@ describe('long-run with staff and every floor', () => {
     s.dryGoods.ro_water = 60;
     let maxCustomers = 0;
     let approved = 0;
+    /** Animals in the tanks at 10 o'clock each day. */
+    const onShow: number[] = [];
     for (let d = 0; d < 100; d++) {
       for (let h = 0; h < 24; h++) {
         sim.advance(60);
         maxCustomers = Math.max(maxCustomers, s.customers.length);
+        if (hourOf(s.minute) === 10) onShow.push(Object.values(s.fish).filter((f) => f.alive && f.tankId).length);
       }
       for (const p of openProposals(s)) if (approveProposal(s, p.id).ok) approved++;
       if (s.foodUnits < 300) buyFoodTub(s);
@@ -137,7 +141,12 @@ describe('long-run with staff and every floor', () => {
     console.log(`staff100d: ${JSON.stringify({ ms: Date.now() - t0, money: Math.round(s.money), served: s.stats.customersServed, tasks, helped, approved, rep: Math.round(Object.values(s.reputation).reduce((a, b) => a + b, 0) / 7), fish: Object.values(s.fish).filter((f) => f.alive && f.tankId).length, died: s.stats.fishDied, saveKB: Math.round(JSON.stringify(serialize(s, 'x')).length / 1024) })}`);
     expect(tasks).toBeGreaterThan(50);
     expect(helped).toBeGreaterThan(50);
-    expect(Number.isFinite(s.money)).toBe(true);
+    // A team left to run the shop keeps it alive: money in the till and animals in the tanks.
+    expect(s.money).toBeGreaterThan(1000);
+    const typical = onShow.slice(20).reduce((a, b) => a + b, 0) / (onShow.length - 20);
+    console.log(`staff100d on show: average ${typical.toFixed(0)}, lowest ${Math.min(...onShow.slice(20))}`);
+    expect(typical).toBeGreaterThan(60);
+    expect(Math.min(...onShow.slice(20))).toBeGreaterThan(20);
     const back = deserialize(JSON.parse(JSON.stringify(serialize(s, 'x'))));
     expect(back.staff.length).toBe(5);
   }, 300_000);

@@ -2,6 +2,7 @@
 import type { GameController } from '../game/GameController';
 import { formatMoney } from '../core/math';
 import { currentObjective } from '../sim/progression';
+import { openProposals, unseenProposals } from '../sim/proposals';
 import { overallReputation, repStars } from '../sim/reputation';
 import { clockString, dateString, isShopOpen } from '../sim/time';
 import { h } from './dom';
@@ -17,6 +18,7 @@ export class Hud {
   private helpBtn: HTMLElement;
   private mapBtn: HTMLElement;
   private idleBadge: HTMLElement;
+  private ideas: HTMLElement;
   private savedTimer: ReturnType<typeof setTimeout> | null = null;
   private last = '';
   private promptText: string | null = null;
@@ -36,7 +38,8 @@ export class Hud {
       h('small', null, 'Esc menu: Resume Business'),
     );
     this.idleBadge.style.display = 'none';
-    this.el = h('div', { class: 'hud' }, this.left, this.right, this.goal, this.prompt, this.saved, this.mapBtn, this.helpBtn, this.idleBadge);
+    this.ideas = h('button', { class: 'hud-ideas', type: 'button', title: 'Ideas from your staff', onclick: (e: Event) => { e.stopPropagation(); c.openIdeas(); } });
+    this.el = h('div', { class: 'hud' }, this.left, this.right, this.goal, this.prompt, this.saved, this.mapBtn, this.helpBtn, this.idleBadge, this.ideas);
     c.ui.hudLayer.appendChild(this.el);
     this.show(false);
   }
@@ -70,7 +73,9 @@ export class Hud {
     const open = isShopOpen(s.minute);
     const stars = repStars(overallReputation(s));
     const obj = currentObjective(s);
-    const key = `${getPrefs().camera}|${Math.floor(s.minute)}|${s.money}|${stars}|${obj?.id}|${s.settings.speed}|${this.c.paused}|${!!s.idle}`;
+    const open_ = openProposals(s).length;
+    const fresh = unseenProposals(s);
+    const key = `${getPrefs().camera}|${Math.floor(s.minute)}|${s.money}|${stars}|${obj?.id}|${s.settings.speed}|${this.c.paused}|${!!s.idle}|${open_}|${fresh}`;
     if (key === this.last) return;
     this.last = key;
     this.left.innerHTML = '';
@@ -85,6 +90,9 @@ export class Hud {
       h('div', null, h('span', { class: 'stars' }, starStr), s.idle ? ' IDLE' : ` ${s.settings.speed}x${this.c.paused ? ' ❚❚' : ''}`),
     );
     this.idleBadge.style.display = s.idle ? '' : 'none';
+    this.ideas.style.display = open_ && !s.idle ? '' : 'none';
+    this.ideas.classList.toggle('new', fresh > 0);
+    this.ideas.textContent = fresh ? `${fresh} new idea${fresh > 1 ? 's' : ''}` : `${open_} idea${open_ > 1 ? 's' : ''}`;
     this.mapBtn.classList.toggle('on', getPrefs().camera === 'overview');
     this.left.classList.toggle('sandbox', !!s.flags.sandbox);
     this.goal.textContent = obj ? `Goal: ${obj.title}` : 'All starter goals complete!';

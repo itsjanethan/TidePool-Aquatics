@@ -11,7 +11,7 @@ import { buildCustomerGrid, buildWalkGrid, type FloorLayout } from '../data/shop
 import { FLOORS, GROUND, getFloor } from '../data/floors';
 import { getSpecies } from '../data/species';
 import { updateCustomers, type CustomerContext, type CustomerEvent } from './customers';
-import { dailyRunningCosts, emptyLedger, spend } from './economy';
+import { chargeDailyBills, emptyLedger, overdraftLimit } from './economy';
 import { displayName } from './fish';
 import { checkObjectives, recordMarineHour, type ObjectiveDef } from './progression';
 import { dailyReputationUpdate } from './reputation';
@@ -168,10 +168,7 @@ export class Simulation {
   private endOfDay(): void {
     const s = this.state;
     closeProjects(s);
-    const costs = dailyRunningCosts(s);
-    spend(s, costs.rent, 'Rent', true);
-    spend(s, costs.electricity, 'Electricity', true);
-    if (costs.wages > 0) spend(s, costs.wages, 'Wages', true);
+    const costs = chargeDailyBills(s);
     const repDeltas = dailyReputationUpdate(s);
     recoverDemand(s);
     const finished = s.today;
@@ -179,7 +176,8 @@ export class Simulation {
     if (s.ledger.length > 60) s.ledger.shift();
     s.today = emptyLedger(dayOf(s.minute));
     this.pendingReport = { ledger: finished, rent: costs.rent, electricity: costs.electricity, wages: costs.wages, repDeltas, deliveries: [] };
-    if (s.money < 0) this.log('You are overdrawn! Sell stock and cut costs.', 'warn');
+    if (costs.waived > 0) this.log(`Your landlord and staff have let £${costs.waived.toFixed(0)} go. You can still order fish and food on account: restock and trade out of it.`, 'warn');
+    else if (s.money < 0) this.log(`You are overdrawn. Suppliers will let you owe up to £${overdraftLimit(s)} for fish and food.`, 'warn');
   }
 
   private openShop(): void {

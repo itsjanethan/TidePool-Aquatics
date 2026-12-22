@@ -649,7 +649,7 @@ export function updateCustomers(state: GameState, ctx: CustomerContext, dtMin: n
     const rep = overallReputation(state);
     const wd = weekdayOf(state.minute);
     const weekend = wd === 'Sat' || wd === 'Sun' ? 1.35 : 1;
-    const perHour = (1.2 + (rep / 100) * 2.6) * weekend * (1 + (level - 1) * 0.35);
+    const perHour = (1.45 + (rep / 100) * 2.9) * weekend * (1 + (level - 1) * 0.45);
     if (ctx.rng.chance(1 - Math.exp(-(perHour / 60) * dtMin))) spawnCustomer(state, ctx);
   }
 

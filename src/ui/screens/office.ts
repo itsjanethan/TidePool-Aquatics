@@ -30,7 +30,7 @@ import { openProgression } from './progression';
 import { openRetail } from './retail';
 import { openTanksOverview } from './overview';
 import { retailUnlocked } from '../../sim/retail';
-import { openProposals } from '../../sim/staff';
+import { openProposals, unseenProposals } from '../../sim/proposals';
 
 function storedDecorItems(c: GameController, refresh: () => void): MenuItem[] {
   const s = c.state;
@@ -62,6 +62,7 @@ export function openOffice(c: GameController): void {
   });
   const items = (): MenuItem[] => {
     const props = openProposals(s).length;
+    const fresh = unseenProposals(s);
     return [
       { label: 'Game', header: true },
       { label: 'Save game', hint: `Save to one of three slots. ${AUTOSAVE_TEXT}${c.idle ? ' Saving in Idle Mode is safe; loading resumes normal play.' : ''}`, action: () => void openSaveSlots(c, 'save', false, () => scr.renderBody()) },
@@ -79,7 +80,7 @@ export function openOffice(c: GameController): void {
       { label: 'Incoming deliveries', right: s.orders.length ? `${s.orders.length} order${s.orders.length > 1 ? 's' : ''}` : 'none', hint: 'Livestock on order: what, for which tank, arriving when. Cancel from here.', action: () => openAllIncoming(c) },
       { label: 'Stockroom', hint: 'Food, dry goods, potted plants and stored decor.', action: () => openStockroom(c) },
       ...(retailUnlocked(s) ? [{ label: 'Equipment retail', hint: 'Basement stock: tanks, filters, heaters, bundles.', action: () => openRetail(c) }] : []),
-      { label: `Staff (${s.staff.length})`, right: props ? `${props} suggestion${props > 1 ? 's' : ''}` : '', hint: 'Your team, hiring, roles and staff suggestions.', action: () => openStaffHub(c) },
+      { label: `Staff (${s.staff.length})`, right: fresh ? `${fresh} new idea${fresh > 1 ? 's' : ''}` : props ? `${props} idea${props > 1 ? 's' : ''}` : '', hint: 'Your team, hiring, roles and their ideas.', action: () => openStaffHub(c) },
       { label: 'Shop Progression', right: `Level ${s.shopLevel}`, hint: 'Expansions: new floors, species and equipment retail.', action: () => openProgression(c) },
       { label: 'Projects & competitions', hint: 'Species journal, seasonal shows and stages 7 to 10.', action: () => openProjects(c) },
       locked(c, 'price', { label: 'Prices', action: () => openPrices(c, null) }),

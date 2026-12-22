@@ -16,7 +16,7 @@ import { UIManager } from '../ui/ui';
 import { Hud } from '../ui/hud';
 import { markObjective } from '../sim/progression';
 import { showDayReport } from '../ui/screens/report';
-import { showProposalPrompt } from '../ui/screens/staff';
+import { openProposalList } from '../ui/screens/staff';
 import { openHelp, setHelpController, showIntro } from '../ui/screens/help';
 import { play } from '../audio/sfx';
 import { installTouchControls, type TouchControls } from '../ui/touch';
@@ -216,7 +216,9 @@ export class GameController {
       if (e.type === 'arrived' && this.game.scene.isActive('Shop')) play('door');
     });
     this.sim.events.on('proposal', (p) => {
-      this.reportQueue.push(() => void showProposalPrompt(this, p));
+      // Ideas wait in the inbox (the badge under the till money); they never stop the game.
+      const who = state.staff.find((m) => m.id === p.staffId);
+      if (who) this.ui.toast(`${who.name}: “${p.title}?”`, 'info', 3500);
     });
     this.sim.events.on('shopOpened', () => {
       void this.autosave();
@@ -230,6 +232,10 @@ export class GameController {
       state.settings.tutorialSeen = true;
       showIntro(this);
     }
+  }
+
+  openIdeas(): void {
+    if (this.inGame && !this.ui.isBlocking()) openProposalList(this);
   }
 
   newGame(playerName: string, shopName: string): void {

@@ -7,7 +7,7 @@ import { round } from '../core/math';
 import type { Rng } from '../core/rng';
 import { FOOD_TUB, getDryGood } from '../data/catalog';
 import { getSpecies, SPECIES } from '../data/species';
-import { earn, spend } from './economy';
+import { earn, spend, spendEssential } from './economy';
 import { createFish, newId } from './fish';
 import { habitatRefusal, isLandAnimal } from './terrarium';
 import type { GameState, SupplierOrder, SupplierOrderLine, SupplierState } from './types';
@@ -174,7 +174,7 @@ export function placeOrder(state: GameState, supplierId: string, lines: Array<Om
   if (!priced.length) return { ok: false, message: 'The order is empty.' };
   const total = round(priced.reduce((t, l) => t + l.unitCost * l.quantity, 0), 2);
   if (total < def.minOrder) return { ok: false, message: `${def.name} has a £${def.minOrder} minimum order.` };
-  if (!spend(state, total, `Order from ${def.name}`)) return { ok: false, message: 'Not enough money for this order.' };
+  if (!spendEssential(state, total, `Order from ${def.name}`)) return { ok: false, message: 'Not enough money for this order.' };
   for (const l of priced) st.stock.find((x) => x.speciesId === l.speciesId)!.available -= l.quantity;
   state.orders.push({ id: newId(state, 'o'), supplierId, lines: priced, placedDay: day, arrivalDay: day + def.deliveryDays, total });
   return { ok: true, message: `Order placed: £${total.toFixed(2)}. Arrives ${def.deliveryDays === 1 ? 'tomorrow' : `in ${def.deliveryDays} days`} at opening.` };
@@ -236,7 +236,7 @@ export function processDeliveries(state: GameState, rng: Rng, day: number): stri
 
 export function buyFoodTub(state: GameState): OrderResult {
   if (state.idle) return idleRefusal();
-  if (!spend(state, FOOD_TUB.cost, 'Fish food tub')) return { ok: false, message: 'Not enough money.' };
+  if (!spendEssential(state, FOOD_TUB.cost, 'Fish food tub')) return { ok: false, message: 'Not enough money.' };
   state.foodUnits += FOOD_TUB.units;
   return { ok: true, message: `Bought a tub of food (+${FOOD_TUB.units} portions).` };
 }

@@ -1,8 +1,7 @@
 /**
  * StaffSystem: hired employees are persistent entities that walk the floors
- * and do real work through the same sim functions the player uses. They
- * never spend money on their own: stock orders and aquascape purchases are
- * proposals the player approves (see proposals below).
+ * and do real work through the same sim functions the player uses. What they
+ * would like to buy goes to the player as suggestions (see ./proposals).
  *
  * - Maintenance staff pick jobs from the tank diagnostics, by severity.
  * - Sales staff serve the till when the player is away and answer questions.
@@ -14,36 +13,23 @@
  */
 import { clamp, round } from '../core/math';
 import type { Rng } from '../core/rng';
-import { getDecor } from '../data/catalog';
 import { findProp, floorOfTank, GROUND } from '../data/floors';
-import { getSpecies, SPECIES } from '../data/species';
 import { getPersonality, PERSONALITIES, STAFF_FIRST, STAFF_LINES } from '../data/staff';
-import { summarizeAquascape } from './aquascape';
 import { assessSpeciesForSetup } from './compat';
 import {
   checkoutQuote, completeSale, customerFloor, equipmentCovers, equipmentOptions, inStockSpecies, resolveEquipmentAdvice, nearestFreeNeighbour, offerAddOn, problemFor, queueCustomers,
   resolveAdvice, resolveProblem, type CustomerContext,
 } from './customers';
-import { demandFor, spend } from './economy';
-import { fishInTank, newId } from './fish';
+import { spend } from './economy';
+import { newId } from './fish';
 import { idleRefusal } from './idle';
-import { lineWarnings, outstandingLines, projectedStocking } from './orderCheck';
 import { FIXES, type FixId } from './preview';
-import { habitatRefusal, isLandAnimal, landVolume, setupHeated } from './terrarium';
-import { getSupplier, placeOrder, suppliersFor } from './supplier';
 
-const SUPPLIERS_BY_ID = (id: string) => {
-  try {
-    return getSupplier(id);
-  } catch {
-    return null;
-  }
-};
-import { addDecor, feedTank, type ActionResult } from './tank';
-import { caveSuggestions, coverSuggestions, diagnoseTank } from './tankDiagnostics';
-import { coverPercent } from './habitat';
+import { feedTank, type ActionResult } from './tank';
+import { diagnoseTank } from './tankDiagnostics';
 import { dayOf, minuteOfDay } from './time';
 import type { CustomerState, GameState, Personality, StaffApplicant, StaffEntity, StaffProposal, StaffRole, StaffSkills } from './types';
+import { makeAquascapeProposal, makeRetailProposal, makeStockProposal, openProposals, spendAllowance } from './proposals';
 import { faceToward, floorOfWalker, hopStairs, stepPath, walkTo, type GridLookup } from './walker';
 
 export const STAFF_START = 8 * 60 + 30;
@@ -80,7 +66,7 @@ export function totalWages(state: GameState): number {
 /** Daily wage from skills and personality. */
 export function wageFor(skills: StaffSkills, personality: Personality): number {
   const avg = (skills.cleaning + skills.service + skills.speed + skills.knowledge) / 4;
-  return round((12 + avg * 0.3) * getPersonality(personality).wageMul, 0);
+  return round((10 + avg * 0.24) * getPersonality(personality).wageMul, 0);
 }
 
 export function rollApplicant(state: GameState, rng: Rng): StaffApplicant {
@@ -435,187 +421,16 @@ function workAdvice(state: GameState, ctx: StaffContext, m: StaffEntity): void {
 }
 
 // ---------------------------------------------------------------------------
-// Proposals
-
-/** Order suggestion from real demand, stock levels and tank suitability. Knowledge decides how sensible it is. */
-export function makeStockProposal(state: GameState, rng: Rng, m: StaffEntity): StaffProposal | null {
-  const knowledge = m.skills.knowledge / 100;
-  const inShop = new Map<string, number>();
-  for (const f of Object.values(state.fish)) if (f.alive && f.tankId) inShop.set(f.speciesId, (inShop.get(f.speciesId) ?? 0) + 1);
-  const options: Array<{ sid: string; supplierId: string; unitCost: number; score: number }> = [];
-  for (const sup of suppliersFor(state)) {
-    for (const st of state.suppliers[sup.id]?.stock ?? []) {
-      if (st.available <= 0 || !speciesAvailable(state, st.speciesId)) continue;
-      const sp = getSpecies(st.speciesId);
-      const have = inShop.get(st.speciesId) ?? 0;
-      const scarcity = have < sp.minGroupSize ? 1.6 : have < 12 ? 1.1 : 0.5;
-      const margin = sp.retailPrice / Math.max(0.1, st.unitCost);
-      options.push({ sid: st.speciesId, supplierId: sup.id, unitCost: st.unitCost, score: demandFor(state, st.speciesId) * scarcity * Math.min(3, margin) * rng.range(0.85, 1.15) });
-    }
-  }
-  if (!options.length) return null;
-  options.sort((a, b) => b.score - a.score);
-  // Sharper staff look at the best opportunities; others pick from a wider list.
-  const pickFrom = options.slice(0, Math.max(1, Math.round(1 + (1 - knowledge) * 5)));
-  const opt = rng.pick(pickFrom);
-  const sp = getSpecies(opt.sid);
-  const tanks = state.tankOrder
-    .filter((id) => state.tanks[id].forSale !== false && !habitatRefusal(sp, state.tanks[id]) && (isLandAnimal(sp) || (state.tanks[id].waterType ?? 'freshwater') === sp.waterType))
-    .map((id) => {
-      const t = state.tanks[id];
-      const resident = [...new Set([...fishInTank(state, id).map((f) => f.speciesId), ...outstandingLines(state, id).map((l) => l.speciesId)])];
-      const res = assessSpeciesForSetup(sp.id, { litres: isLandAnimal(sp) ? landVolume(t) : t.litres, lengthCm: t.lengthCm, heated: setupHeated(t), temperature: t.water.temperature, residentSpecies: resident, waterType: t.waterType ?? 'freshwater', habitat: t.habitat });
-      // Count livestock already on order too, so staff do not pile a second order onto the same tank.
-      return { id, score: res.score - projectedStocking(state, id, []) * 0.4 };
-    })
-    .sort((a, b) => b.score - a.score);
-  if (!tanks.length) return null;
-  const good = tanks.filter((t) => t.score >= 0.55);
-  // Knowledgeable staff choose the best home; others sometimes pick a poor one (and the warnings will say so).
-  const dest = rng.chance(knowledge) || !tanks.length ? (good[0] ?? tanks[0]) : rng.pick(tanks.slice(0, 4));
-  let qty = Math.max(sp.minGroupSize, 2);
-  while (qty < 12 && projectedStocking(state, dest.id, [{ speciesId: sp.id, quantity: qty + 1, tankId: dest.id }]) < 0.85) qty++;
-  const sup = state.suppliers[opt.supplierId].stock.find((x) => x.speciesId === sp.id)!;
-  // Leave room for anything already suggested from the same supplier stock.
-  const pending = openProposals(state).filter((p) => p.stock?.supplierId === opt.supplierId && p.stock.speciesId === sp.id).reduce((n, p) => n + p.stock!.quantity, 0);
-  qty = Math.min(qty, sup.available - pending);
-  // Meet the supplier's minimum order.
-  const minOrder = SUPPLIERS_BY_ID(opt.supplierId)?.minOrder ?? 0;
-  while (qty * opt.unitCost < minOrder && qty < sup.available - pending && qty < 20) qty++;
-  if (qty <= 0 || qty * opt.unitCost < minOrder) return null;
-  const cost = round(qty * opt.unitCost, 2);
-  if (state.money < cost + 60) return null;
-  const line = { speciesId: sp.id, quantity: qty, tankId: dest.id };
-  const warnings = lineWarnings(state, line, [line]).filter((w) => w.severity === 'warn').map((w) => w.text);
-  const have = inShop.get(sp.id) ?? 0;
-  const t = state.tanks[dest.id];
-  const demand = demandFor(state, sp.id);
-  return {
-    id: newId(state, 'pr'),
-    staffId: m.id,
-    kind: 'stock',
-    createdMinute: state.minute,
-    status: 'pending',
-    delivered: false,
-    title: `Order ${qty} ${sp.commonName} for ${t.name}`,
-    reason: `${have ? `We only have ${have} ${sp.commonName} left` : `We have no ${sp.commonName}`} and demand is ${demand >= 1 ? 'good' : 'soft'}. ${t.name} is ${t.litres}L at ${t.water.temperature.toFixed(0)}°C. They sell for about £${sp.retailPrice.toFixed(2)}; cost £${opt.unitCost.toFixed(2)} each.`,
-    warnings,
-    stock: { speciesId: sp.id, quantity: qty, supplierId: opt.supplierId, tankId: dest.id, unitCost: opt.unitCost },
-  };
-}
-
-/** Species the shop may stock at its current level. */
-export function speciesAvailable(state: GameState, speciesId: string): boolean {
-  const sp = SPECIES.find((s) => s.id === speciesId);
-  if (!sp) return false;
-  return (sp.shopLevel ?? 1) <= state.shopLevel || state.unlocks.species.includes(speciesId);
-}
-
-/** Habitat fix suggestion: a decor item for a tank lacking cover or caves. The real sim predicts the effect. */
-export function makeAquascapeProposal(state: GameState, rng: Rng, m: StaffEntity): StaffProposal | null {
-  for (const id of rng.shuffle([...state.tankOrder])) {
-    const t = state.tanks[id];
-    const r = diagnoseTank(state, t);
-    const issue = r.issues.find((i) => i.id === 'cover' || i.id === 'caves');
-    if (!issue) continue;
-    const sugg = issue.id === 'cover' ? coverSuggestions(t, 3).map((s) => s.defId) : caveSuggestions(3, t).map((s) => s.defId);
-    if (!sugg.length) continue;
-    // Knowledgeable staff pick the most effective item, others any of the three.
-    const defId = rng.chance(m.skills.knowledge / 100) ? sugg[0] : rng.pick(sugg);
-    const def = getDecor(defId);
-    if (state.money < def.cost + 40) return null;
-    const x = emptiestSpot(t, rng);
-    const layer: 0 | 1 | 2 = def.kind === 'plant' ? 0 : 1;
-    const pred = predictDecor(state, id, defId, x, layer);
-    return {
-      id: newId(state, 'pr'),
-      staffId: m.id,
-      kind: 'aquascape',
-      createdMinute: state.minute,
-      status: 'pending',
-      delivered: false,
-      title: `Add ${def.name} to ${t.name}`,
-      reason: `${issue.title}. ${pred}`,
-      warnings: [],
-      aquascape: { tankId: id, defId, x, layer, cost: def.cost, fixes: issue.id },
-    };
-  }
-  return null;
-}
-
-function emptiestSpot(t: GameState['tanks'][string], rng: Rng): number {
-  let best = 0.5;
-  let bestGap = -1;
-  for (let i = 0; i < 8; i++) {
-    const x = 0.1 + rng.next() * 0.8;
-    const gap = Math.min(1, ...t.decor.map((d) => Math.abs(d.x - x)));
-    if (gap > bestGap) {
-      bestGap = gap;
-      best = x;
-    }
-  }
-  return round(best, 2);
-}
-
-/** Runs the real addDecor on a copy and reports cover/caves before → after. */
-export function predictDecor(state: GameState, tankId: string, defId: string, x: number, layer: 0 | 1 | 2): string {
-  const clone: GameState = structuredClone(state);
-  clone.idle = false;
-  clone.money = Math.max(clone.money, 1e6);
-  const t = clone.tanks[tankId];
-  const before = summarizeAquascape(t);
-  const needs = diagnoseTank(clone, t).needs;
-  addDecor(clone, t, defId, x, layer);
-  const after = summarizeAquascape(t);
-  return `Hiding cover ${coverPercent(before)}% → ${coverPercent(after)}% (${needs.coverPct}% recommended) · Cave spaces ${before.caveSlots} → ${after.caveSlots} (${needs.caveSlots} needed).`;
-}
-
-export function approveProposal(state: GameState, proposalId: string): ActionResult {
-  if (state.idle) return idleRefusal();
-  const p = state.proposals.find((x) => x.id === proposalId);
-  if (!p || p.status === 'approved' || p.status === 'declined') return fail('That suggestion is no longer open.');
-  let res: ActionResult;
-  if (p.stock) {
-    const r = placeOrder(state, p.stock.supplierId, [{ speciesId: p.stock.speciesId, quantity: p.stock.quantity, tankId: p.stock.tankId }], dayOf(state.minute));
-    res = { ok: r.ok, message: r.message, minutes: 0 };
-    // The supplier sold out since: the suggestion is withdrawn rather than left open.
-    if (!r.ok && /in stock|minimum/.test(r.message)) {
-      p.status = 'declined';
-      res.message = `${r.message} The suggestion has been withdrawn.`;
-    }
-  } else if (p.aquascape) {
-    const t = state.tanks[p.aquascape.tankId];
-    res = t ? addDecor(state, t, p.aquascape.defId, p.aquascape.x, p.aquascape.layer) : fail('That tank is gone.');
-  } else res = fail('Nothing to approve.');
-  if (res.ok) p.status = 'approved';
-  return res;
-}
-
-export function declineProposal(state: GameState, proposalId: string): void {
-  const p = state.proposals.find((x) => x.id === proposalId);
-  if (p) p.status = 'declined';
-}
-
-/** "Not now": the staff member will bring it up again later (at the PC meanwhile). */
-export function snoozeProposal(state: GameState, proposalId: string, minutes = 120): void {
-  const p = state.proposals.find((x) => x.id === proposalId);
-  if (!p) return;
-  p.status = 'snoozed';
-  p.snoozeUntil = state.minute + minutes;
-}
-
-export function openProposals(state: GameState): StaffProposal[] {
-  return state.proposals.filter((p) => p.status === 'pending' || p.status === 'snoozed');
-}
+// Suggestions (what to suggest lives in ./proposals)
 
 function maybePropose(state: GameState, ctx: StaffContext, m: StaffEntity): boolean {
   const mine = openProposals(state).filter((p) => p.staffId === m.id);
-  if (mine.length >= 3) return false;
+  if (mine.length >= (m.role === 'stock' ? 9 : 3)) return false;
   // Stock staff check stock every couple of hours; others only now and then.
   const since = state.minute - Math.max(0, ...state.proposals.filter((p) => p.staffId === m.id).map((p) => p.createdMinute));
-  if (since < (m.role === 'stock' ? 120 : 300)) return false;
+  if (since < (m.role === 'stock' ? 45 : 240)) return false;
   let p: StaffProposal | null = null;
-  if (m.role === 'stock' || (m.role === 'floater' && ctx.rng.chance(0.3))) p = makeStockProposal(state, ctx.rng, m);
+  if (m.role === 'stock' || (m.role === 'floater' && ctx.rng.chance(0.3))) p = (ctx.rng.chance(0.35) ? makeRetailProposal(state, m) : null) ?? makeStockProposal(state, ctx.rng, m);
   else if (m.role === 'maintenance' && m.skills.knowledge >= 35 && ctx.rng.chance(0.25)) p = makeAquascapeProposal(state, ctx.rng, m);
   if (!p) return false;
   // Do not repeat an identical open suggestion.
@@ -624,6 +439,10 @@ function maybePropose(state: GameState, ctx: StaffContext, m: StaffEntity): bool
   if (state.proposals.length > 40) state.proposals.splice(0, state.proposals.length - 40);
   m.stats.proposals += 1;
   practise(m, 'knowledge', 0.5);
+  if (spendAllowance(state, p)) {
+    ctx.log(`${m.name} used the restocking allowance: ${p.title.toLowerCase()}.`, 'info');
+    return false;
+  }
   m.task = { kind: 'propose', proposalId: p.id, label: 'Looking for you with a suggestion', until: state.minute + 40 };
   say(state, m, line(ctx.rng, m, 'proposal'), 6);
   return true;

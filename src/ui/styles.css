@@ -155,6 +155,15 @@ input:focus { border-color: var(--accent); }
   padding: calc(var(--px) * 1.5) calc(var(--px) * 5); font-size: max(var(--min-text), 0.88em); border: calc(var(--px) * 1) solid #20203a; white-space: nowrap; max-width: 62%; overflow: hidden; text-overflow: ellipsis;
 }
 
+/* Ideas from staff: a quiet badge, never a pop-up. */
+.hud-ideas {
+  position: absolute; top: calc(var(--px) * 47); right: calc(var(--px) * 4); pointer-events: auto; cursor: pointer; font: inherit; font-size: max(var(--min-text), 0.88em);
+  padding: calc(var(--px) * 1.5) calc(var(--px) * 4); background: var(--panel, #1c2244); color: var(--ink); border: calc(var(--px) * 1) solid var(--edge-in);
+}
+.hud-ideas.new { color: #14202c; background: var(--accent); border-color: #fff3c0; font-weight: 700; }
+.hud-ideas:hover { filter: brightness(1.12); }
+body.compact .hud-ideas { top: auto; bottom: calc(var(--px) * 3 + 2.6em + 52px); right: calc(var(--px) * 4); }
+
 /* Toasts ----------------------------------------------------------------- */
 #toasts { display: flex; flex-direction: column; align-items: flex-end; justify-content: flex-start; padding: calc(var(--px) * 34) calc(var(--px) * 4) 0; gap: calc(var(--px) * 2); pointer-events: none !important; }
 .toast {
