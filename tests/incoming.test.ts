@@ -7,7 +7,7 @@ import { lineWarnings, orderWarnings, outstandingLines, projectedStocking, stock
 import { deserialize, serialize } from '../src/sim/save';
 import { fishInTank } from '../src/sim/fish';
 import { dayOf } from '../src/sim/time';
-import { makeStockProposal } from '../src/sim/staff';
+import { makeStockProposal } from '../src/sim/proposals';
 import type { GameState } from '../src/sim/types';
 
 function setup(): { s: GameState; sup: string; day: number } {

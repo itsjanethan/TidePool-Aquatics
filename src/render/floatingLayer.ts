@@ -6,10 +6,35 @@
  * surface in order. Each covered column draws fronds straddling the
  * waterline (visible from the side and from the air gap above) and roots
  * hanging into the water.
+ *
+ * Once the photographic art has loaded, `usePhotos` swaps the painted columns
+ * for real plants bobbing on the waves. Some float behind the fish and some in
+ * front, so fish swim through the roots.
  */
 import type Phaser from 'phaser';
 import { FLOATING, getFloating } from '../data/catalog';
 import type { TankState } from '../sim/types';
+import { waveAt } from './tank/surface';
+
+interface Floater {
+  img: Phaser.GameObjects.Image;
+  x: number;
+  phase: number;
+  id: string;
+  col: number;
+  shade: number;
+}
+
+type FloaterKind = 'frogbit' | 'redroot' | 'duckweed';
+/**
+ * Size on screen, gap between clumps and where the waterline crosses the picture;
+ * then the same for a knitted mat, and how long a stretch has to be to grow one.
+ */
+const PHOTO: Record<FloaterKind, { size: [number, number]; gap: number; line: number; mat: number; matLine: number }> = {
+  frogbit: { size: [40, 56], gap: 21, line: 0.17, mat: 60, matLine: 0.17 },
+  redroot: { size: [32, 44], gap: 17, line: 0.17, mat: 60, matLine: 0.17 },
+  duckweed: { size: [17, 26], gap: 9, line: 0.42, mat: 40, matLine: 0.42 },
+};
 
 const COL_PX = 3; // logical pixels per surface column
 
@@ -36,8 +61,10 @@ export class FloatingLayer {
   private mat: Phaser.GameObjects.Graphics;
   private roots: Phaser.GameObjects.Graphics;
   private shade: Phaser.GameObjects.Graphics;
+  private photos: ((art: FloaterKind | `${FloaterKind}_mat`) => string | null) | null = null;
+  private floaters: Floater[] = [];
 
-  constructor(scene: Phaser.Scene, private left: number, right: number, private surface: number, private res: number, seed: number) {
+  constructor(private scene: Phaser.Scene, private left: number, right: number, private surface: number, private res: number, seed: number) {
     this.cols = Math.floor((right - left) / (COL_PX * res));
     // Smooth noise ranks: neighbouring columns have similar ranks, so cover clumps.
     const vals = Array.from({ length: this.cols }, (_, i) => ({ i, v: smoothNoise(i / 9, seed) * 0.75 + smoothNoise(i / 2.5, seed + 3) * 0.25 }));
@@ -65,7 +92,76 @@ export class FloatingLayer {
       for (let c = 0; c < this.cols; c++) if (this.ranks[c] >= start && this.ranks[c] < start + n) this.owners[c] = id;
       start += n;
     }
+    if (this.photos) this.plantPhotos();
     return true;
+  }
+
+  /** Switches to photographic plants. `texture` maps a plant's art, or its mat, to a texture key. */
+  usePhotos(texture: (art: FloaterKind | `${FloaterKind}_mat`) => string | null): void {
+    this.photos = texture;
+    this.key = '';
+    for (const g of [this.mat, this.roots, this.shade]) g.clear();
+  }
+
+  /** Lays plants along every covered stretch of surface. Stable for a given cover. */
+  private plantPhotos(): void {
+    for (const f of this.floaters) f.img.destroy();
+    this.floaters = [];
+    const R = this.res;
+    const step = COL_PX * R;
+    let c = 0;
+    while (c < this.cols) {
+      const id = this.owners[c];
+      let e = c;
+      while (e < this.cols && this.owners[e] === id) e++;
+      if (id) {
+        const def = getFloating(id);
+        const kind: FloaterKind = def.art === 'duckweed' ? 'duckweed' : def.art === 'redroot' ? 'redroot' : 'frogbit';
+        const p = PHOTO[kind];
+        const key = this.photos!(kind);
+        const x0 = this.left + c * step;
+        const width = (e - c) * step;
+        if (key) {
+          const rows = kind === 'duckweed' ? (this.density > 0.55 ? 3 : 2) : 2;
+          for (let row = 0; row < rows; row++) {
+            // The front row sits on top of the waterline, so its leaves stay bright against the dark air gap.
+            for (let x = x0 + h2(c + row, 5) * p.gap * R * 0.6; x < x0 + width; x += p.gap * R * (0.8 + h2(Math.round(x), row) * 0.5)) {
+              const u = h2(Math.round(x * 7), 41 + row);
+              const size = (p.size[0] + (p.size[1] - p.size[0]) * u) * R * (row === 0 ? 0.86 : 1);
+              const front = row > 0;
+              const img = this.scene.add.image(x, 0, key).setOrigin(0.5, p.line).setFlipX(u > 0.5).setDepth(front ? 28.05 + row * 0.01 : 9);
+              img.setDisplaySize(size, size * (img.height / img.width) * (0.68 + 0.36 * h2(Math.round(x), 77)));
+              this.floaters.push({ img, x, phase: u * 6, id, col: Math.min(this.cols - 1, Math.floor((x - this.left) / step)), shade: front ? 1 : 0.68 });
+            }
+          }
+          // A long stretch knits together into mats, with their deeper roots behind the fish.
+          const mat = width > p.mat * R ? this.photos!(`${kind}_mat`) : null;
+          if (mat) {
+            const n = Math.max(1, Math.round(width / (110 * R)));
+            for (let i = 0; i < n; i++) {
+              const x = x0 + (width * (i + 0.5)) / n;
+              const img = this.scene.add.image(x, 0, mat).setOrigin(0.5, p.matLine).setFlipX(i % 2 === 1).setDepth(8.9);
+              const w = (width / n) * 1.12;
+              img.setDisplaySize(w, w * (img.height / img.width) * 0.9);
+              this.floaters.push({ img, x, phase: 1 + i * 1.7, id, col: Math.min(this.cols - 1, c + Math.floor(((i + 0.5) * (e - c)) / n)), shade: 0.72 });
+            }
+          }
+        }
+      }
+      c = e;
+    }
+  }
+
+  private drawPhotos(time: number, flow: number, lightsOn: boolean, previewId: string | null): void {
+    const amp = 0.7 + Math.min(0.6, flow * 0.4);
+    const y0 = this.surface - 3 * this.res;
+    for (const f of this.floaters) {
+      const x = f.x + Math.sin(time * 0.35 + f.phase) * 3 * this.res * flow;
+      const slope = waveAt(x + 8, time, amp) - waveAt(x - 8, time, amp);
+      const pulse = previewId === f.id && this.isPreviewColumn(f.col) ? 0.55 + Math.sin(time * 5) * 0.15 : 1;
+      const k = Math.round(255 * f.shade * (lightsOn ? 1 : 0.5));
+      f.img.setPosition(x, y0 + waveAt(x, time, amp)).setRotation(slope * 0.05 + Math.sin(time * 0.8 + f.phase) * 0.02).setAlpha(pulse).setTint((k << 16) | (k << 8) | k);
+    }
   }
 
   /** Light blocked at x by the mat above it. */
@@ -76,6 +172,10 @@ export class FloatingLayer {
   }
 
   draw(time: number, flow: number, lightsOn: boolean, rootDetail: number, previewId: string | null): void {
+    if (this.photos) {
+      this.drawPhotos(time, flow, lightsOn, previewId);
+      return;
+    }
     const R = this.res;
     const step = COL_PX * R;
     this.mat.clear();
@@ -177,6 +277,8 @@ export class FloatingLayer {
   }
 
   destroy(): void {
+    for (const f of this.floaters) f.img.destroy();
+    this.floaters = [];
     this.mat.destroy();
     this.roots.destroy();
     this.shade.destroy();

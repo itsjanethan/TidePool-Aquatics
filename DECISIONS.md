@@ -185,3 +185,10 @@ Append new entries at the bottom. Format: date, decision, reason. Revisit by add
 - **Texture memory is bounded by texels as well as count** for fish (about 64 MB); other per-tank caches keep their existing bounds.
 - **No assets.** Everything remains generated in code; the edge smoothing is our own code. Nothing new needs a licence.
 - **Not done in this pass:** floating plant mats and the overworld are unchanged (the shop stays pixel art by design). Real-device phone frame rates were not measured (see TESTING.md).
+
+## 2026-12-12 · Observation and specialist projects
+
+- Keep Phaser in charge of tank behaviour. Load Three.js on demand for observation, use the existing animal identity and phenotype, and release the scene on exit. Photos are local PNG downloads. Only the journal flag belongs in a save.
+- The four backgrounds in src/render/observe/biomes.webp were generated for this game using OpenAI image generation and compressed to WebP. Background scenery has no effect on cover or welfare. Animals are animated meshes generated in code.
+- Keep the six walkable floors and their unlock rules. Stages 7 to 10 are optional off-site projects managed at the office computer. Each has an up-front cost and goals, with pond care, colony growth and breeding records linking successive stages.
+- Equipment replenishment leaves £500 in reserve. Training costs £125, has a seven-day cooldown per employee and caps the selected skill at 95.

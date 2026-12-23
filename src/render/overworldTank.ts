@@ -16,6 +16,7 @@ import { isEnclosure, isLandAnimal, isPaludarium, terraOf } from '../sim/terrari
 import { miniFishColour } from './art/fishArt';
 import { hexToInt, mix } from './art/pixel';
 import { propTextureKey, tankWaterRect } from './art/shopArt';
+import { drawMiniFish, drawMiniScape, drawMiniWater } from './miniTank';
 
 interface Dot {
   id: string;
@@ -25,6 +26,12 @@ interface Dot {
   dir: number;
   colour: number;
   phase: number;
+  /** Current sideways speed (eases through turns). */
+  vx: number;
+  /** Body length and height in shop pixels. */
+  len: number;
+  tall: number;
+  accent: number;
   bottom: boolean;
   dead: boolean;
   /** Enclosures: lives on land (and climbs the glass if a climber). */
@@ -85,6 +92,10 @@ export class OverworldTank {
         dir: vr.chance(0.5) ? 1 : -1,
         colour: hexToInt(miniFishColour(f.speciesId, f.morphId)),
         phase: vr.range(0, 6),
+        vx: 0,
+        len: Math.max(2, Math.min(5.5, 1.6 + sp.adultSizeCm * 0.17)),
+        tall: { deep: 0.75, goldfish: 0.62, slender: 0.34, pleco: 0.36 }[sp.body.shape as string] ?? 0.45,
+        accent: hexToInt(mix(miniFishColour(f.speciesId, f.morphId), '#ffffff', 0.45)),
         bottom,
         dead: !f.alive,
         land,
@@ -112,57 +123,21 @@ export class OverworldTank {
       this.showIcon();
       return;
     }
-    const reefLit = tank.waterType === 'marine' && (tank.reef?.light ?? 'standard') !== 'standard';
-    let water = mix(reefLit ? '#3a7ae0' : '#58b4d8', '#6aa86a', Math.min(1, tank.algae * 0.8));
-    water = mix(water, '#d8e0d0', Math.min(0.8, tank.water.cloudiness * 0.9));
-    if (!tank.lightOn) water = mix(water, '#0c1830', 0.55);
-    g.fillStyle(hexToInt(water), 1).fillRect(x, y, w, h);
-    g.fillStyle(0xffffff, tank.lightOn ? 0.25 : 0.08).fillRect(x, y, w, 1);
-    // Substrate strip.
-    g.fillStyle(tank.substrateId === 'sand' ? 0xd8c69a : tank.substrateId === 'black_gravel' ? 0x2a2a30 : 0x8a7a62, 1).fillRect(x, y + h - 2, w, 2);
-    // Plants as little strokes.
-    for (const d of tank.decor) {
-      const def = getDecor(d.defId);
-      if (def.kind === 'coral') continue;
-      if (def.kind !== 'plant') {
-        // Marine live rock reads as lumpy pale rock; other hardscape as a small block.
-        if (def.id === 'live_rock') {
-          const rx = x + Math.round(d.x * (w - 6));
-          g.fillStyle(0xb8a890, 1).fillRect(rx, y + h - 5, 6, 3);
-          g.fillStyle(0xc45a9a, 1).fillRect(rx + 1, y + h - 6, 3, 1);
-        } else g.fillStyle(0x7a6a5a, 1).fillRect(x + Math.round(d.x * (w - 4)), y + h - 4, 4, 2);
-        continue;
-      }
-      const px = x + 1 + Math.round(d.x * (w - 3));
-      const tall = Math.max(3, Math.min(9, Math.round(def.height / 12)));
-      const sway = Math.round(Math.sin(this.t * 1.5 + d.x * 10) * 0.6);
-      g.fillStyle(0x3f9a45, 1).fillRect(px + sway, y + h - 2 - tall, 1, tall);
-      g.fillStyle(0x5cbf5a, 1).fillRect(px + 1, y + h - 1 - tall + 2, 1, tall - 2);
-    }
-    // Corals: coloured clumps on the rock (higher placements sit higher), polyps twinkling.
-    for (const d of tank.decor) {
-      const def = getDecor(d.defId);
-      if (def.kind !== 'coral' || !def.coral) continue;
-      const cx = x + Math.round(d.x * (w - 4));
-      const cy = y + h - (d.layer === 0 ? 8 : d.layer === 1 ? 6 : 3);
-      const col = hexToInt(mix(def.coral.colours.tip, '#f4f2ee', (d.bleach ?? 0) * 0.85));
-      const big = d.size > 1.1 ? 1 : 0;
-      g.fillStyle(hexToInt(mix(def.coral.colours.base, '#f4f2ee', (d.bleach ?? 0) * 0.85)), 1).fillRect(cx, cy, 3 + big, 2);
-      g.fillStyle(col, 1).fillRect(cx + (Math.sin(this.t * 2 + d.x * 20) > 0 ? 1 : 0), cy - 1, 2, 1);
-    }
-    // Fish dots.
+    drawMiniWater(g, this.rect, tank, this.t);
+    drawMiniScape(g, this.rect, tank, this.t);
     for (const d of this.dots) {
       if (d.dead) {
-        g.fillStyle(0xb0b0a8, 1).fillRect(x + Math.round(d.x), y + 1, 3, 1);
+        g.fillStyle(0xb0b0a8, 1).fillRect(x + d.x, y + 1, 3, 1);
         continue;
       }
-      d.x += d.dir * d.speed * dt * (tank.lightOn ? 1 : 0.3);
-      if (d.x < 0) { d.x = 0; d.dir = 1; }
-      if (d.x > w - 3) { d.x = w - 3; d.dir = -1; }
-      if (vr.chance(dt * 0.3)) d.dir *= -1;
-      const yy = d.bottom ? h - 3 : Math.max(1, Math.min(h - 4, d.y + Math.sin(this.t * 2 + d.phase) * 1.2));
-      g.fillStyle(d.colour, 1).fillRect(x + Math.round(d.x), y + Math.round(yy), 3, 1);
-      g.fillRect(x + Math.round(d.x) + (d.dir > 0 ? -1 : 3), y + Math.round(yy), 1, 1);
+      // Fish glide, slow into each turn and pick up speed again.
+      d.vx += (d.dir * d.speed * (tank.lightOn ? 1 : 0.3) - d.vx) * Math.min(1, dt * 2.2);
+      d.x += d.vx * dt;
+      if (d.x < 1.5) { d.x = 1.5; d.dir = 1; }
+      if (d.x > w - 2) { d.x = w - 2; d.dir = -1; }
+      if (vr.chance(dt * 0.22)) d.dir *= -1;
+      const yy = d.bottom ? h - 2.6 : Math.max(1.5, Math.min(h - 3.5, d.y + Math.sin(this.t * 1.3 + d.phase) * 1.4));
+      drawMiniFish(g, x + d.x, y + yy, d, this.t);
     }
     // Glass dirt tint.
     if (tank.glassDirt > 0.3) g.fillStyle(0x8a7a50, Math.min(0.45, (tank.glassDirt - 0.3) * 0.7)).fillRect(x, y, w, h);
@@ -194,11 +169,11 @@ export class OverworldTank {
     const { x, y, w, h } = this.rect;
     const tr = terraOf(tank);
     const night = !tank.lightOn;
-    const wallCol: Record<string, string> = { cork_wall: '#4e3a2a', desert_wall: '#b4875a', jungle_wall: '#2e4a26' };
+    const wallCol: Record<string, string> = { cork_wall: '#4e3a2a', desert_wall: '#b4875a', jungle_wall: '#2e4a26', moss_wall: '#3a5a2a', sandstone_wall: '#a5673f' };
     let wall = wallCol[tank.backgroundId] ?? '#3a4048';
     if (night) wall = mix(wall, '#0a0c18', 0.6);
     g.fillStyle(hexToInt(wall), 1).fillRect(x, y, w, h);
-    if (tank.backgroundId === 'jungle_wall') for (let i = 0; i < w; i += 3) g.fillStyle(hexToInt(mix('#4a7a34', wall, night ? 0.6 : 0)), 1).fillRect(x + i, y + ((i * 7) % 5), 2, 2);
+    if (tank.backgroundId === 'jungle_wall' || tank.backgroundId === 'moss_wall') for (let i = 0; i < w; i += 3) g.fillStyle(hexToInt(mix('#4a7a34', wall, night ? 0.6 : 0)), 1).fillRect(x + i, y + ((i * 7) % 5), 2, 2);
     const sub = getSubstrate(tank.substrateId);
     const soil = hexToInt(mix(sub.colourB, '#000000', night ? 0.5 : 0));
     const pal = isPaludarium(tank);

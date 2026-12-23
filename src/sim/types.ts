@@ -118,6 +118,8 @@ export interface DecorItem {
   health: number; // plants 0..1
   /** Plants and corals: growth size (1 = mature). Hardscape: always 1. */
   size: number;
+  /** Which of its kind's shapes it has (see decorLook.ts). Looks only. */
+  look?: number;
   /** Corals: 0..1 bleaching (loss of colour from heat or too much light). */
   bleach?: number;
 }
@@ -434,6 +436,7 @@ export interface StaffEntity {
   task: StaffTask | null;
   skills: StaffSkills;
   hiredDay: number;
+  trainingDay?: number;
   /** Speech bubble text. */
   dialogue: string | null;
   dialogueUntil: number;
@@ -451,10 +454,35 @@ export interface StaffApplicant {
   intro: string;
 }
 
-export type ProposalKind = 'stock' | 'aquascape';
+export type ProposalKind = 'stock' | 'aquascape' | 'retail';
 export type ProposalStatus = 'pending' | 'approved' | 'declined' | 'snoozed';
 
 /** A recommendation a staff member brings to the player for approval. */
+/** A short family record kept after a fish has gone (see ./lineage). */
+export interface LineageCard {
+  id: string;
+  speciesId: string;
+  morphId: string;
+  sex: Sex;
+  name?: string;
+  generation: number;
+  motherId: string | null;
+  fatherId: string | null;
+  born: number;
+}
+
+/** One unusual animal, for one day only (see ./visitor). */
+export interface VisitorOffer {
+  day: number;
+  dealer: string;
+  story: string;
+  speciesId: string;
+  morphId: string;
+  sex: Sex;
+  quality: number;
+  price: number;
+}
+
 export interface StaffProposal {
   id: string;
   staffId: string;
@@ -465,11 +493,14 @@ export interface StaffProposal {
   snoozeUntil?: number;
   /** Delivered in person (staff walked over); otherwise waits at the PC. */
   delivered: boolean;
+  /** The player has opened it in the Ideas inbox. */
+  seen?: boolean;
   title: string;
   reason: string;
   warnings: string[];
   stock?: { speciesId: string; quantity: number; supplierId: string; tankId: string; unitCost: number };
   aquascape?: { tankId: string; defId: string; x: number; layer: 0 | 1 | 2; cost: number; fixes: string };
+  retail?: { itemId: string; quantity: number; cost: number };
 }
 
 export interface GameState {
@@ -504,6 +535,9 @@ export interface GameState {
   log: LogEntry[];
   player: { x: number; y: number; facing: 'up' | 'down' | 'left' | 'right'; floor: string };
   unlocks: { floors: string[]; marine: boolean; species: string[]; equipment: string[] };
+  programme?: import('./projects').Programme;
+  collection?: Record<string, import('./projects').Discovery>;
+  marineHours?: Record<string, { hour: number; streak: number }>;
   objectives: Record<string, { done: boolean; doneDay: number | null; progress: number }>;
   stats: {
     totalSales: number;
@@ -513,6 +547,8 @@ export interface GameState {
     fishDied: number;
     adviceGiven: number;
     goodAdvice: number;
+    equipmentSold?: number;
+    fragsCut?: number;
     plantsSold?: number;
     fryEaten?: number;
   };
@@ -531,10 +567,19 @@ export interface GameState {
   applicants: { day: number; list: StaffApplicant[] };
   /** Staff recommendations awaiting a decision (save v3). */
   proposals: StaffProposal[];
+  /** Collection rewards already paid (index into COLLECTION_STEPS). */
+  collectionStep?: number;
+  lineage?: Record<string, LineageCard>;
+  visitor?: { nextDay: number; offer: VisitorOffer | null };
+  /** Best day's takings so far. */
+  bestDay?: { day: number; income: number };
+  /** Allowance for staff to restock livestock without asking (absent or 0 = ask every time). */
+  restock?: { perDay: number; day: number; spent: number };
   /** Shop level 1..4 (save v3). */
   shopLevel: number;
   /** Retail equipment stock by item id (save v3). Dry goods stay in dryGoods. */
   retail: Record<string, number>;
+  retailTargets?: Record<string, number>;
   /** Most recent save of this game (added in save v1, optional). */
   lastSave?: { slot: string; minute: number; at: number };
 }

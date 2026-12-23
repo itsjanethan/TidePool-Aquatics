@@ -68,6 +68,8 @@ export class OpticsHost {
     this.lightMap.writeRGBA(this.lmImage.data);
     tex.getContext().putImageData(this.lmImage, 0, 0);
     tex.refresh();
+    // Re-uploading a canvas puts it back to the game's pixel-art filtering, which showed as vertical bands in the light.
+    tex.setFilter(Phaser.Textures.FilterMode.LINEAR);
   }
 
   update(input: OpticsInput, time: number): void {

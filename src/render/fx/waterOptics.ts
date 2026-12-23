@@ -56,6 +56,9 @@ uniform vec4 uAmt2;
 uniform float uFlipY;
 varying vec2 outTexCoord;
 
+// Back-and-forth repeat: no edge where the pattern wraps.
+float mirror(float x) { return abs(fract(x * 0.5) * 2.0 - 1.0); }
+
 float luma(vec3 c) { return dot(c, vec3(0.299, 0.587, 0.114)); }
 
 // Edge-directed smoothing: find the local edge direction from luma
@@ -94,7 +97,11 @@ void main() {
   vec2 wp = tp * uWorld;
   vec2 lmUv = clamp((sp - uLM.xy) / (uLM.zw - uLM.xy), 0.0, 1.0);
   float lightHere = texture2D(uLightMap, vec2(lmUv.x, mix(lmUv.y, 1.0 - lmUv.y, uAmt2.w))).r;
-  float lightTop = texture2D(uLightMap, vec2(lmUv.x, mix(0.02, 0.98, uAmt2.w))).r;
+  // Light at the surface above this point, spread sideways so mats cast soft-edged shade, not columns.
+  float topY = mix(0.02, 0.98, uAmt2.w);
+  float lightTop = 0.0;
+  for (int i = -3; i <= 3; i++) lightTop += texture2D(uLightMap, vec2(clamp(lmUv.x + float(i) * 0.016 - lmUv.y * 0.05, 0.01, 0.99), topY)).r;
+  lightTop /= 7.0;
   bool water = sp.x >= uWater.x && sp.x <= uWater.z && sp.y >= uWater.y && sp.y <= uWater.w;
 
   if (water) {
@@ -135,8 +142,8 @@ void main() {
     // Light shafts from the surface.
     if (uAmt.y > 0.0) {
       float sx = wp.x / 900.0 + wp.y / 2600.0;
-      float s1 = texture2D(uCaustic, vec2(fract(sx + uShaft.x), 0.21)).g;
-      float s2 = texture2D(uCaustic, vec2(fract(sx * 1.9 + uShaft.y), 0.67)).g;
+      float s1 = texture2D(uCaustic, vec2(mirror(sx + uShaft.x), 0.21)).g;
+      float s2 = texture2D(uCaustic, vec2(mirror(sx * 1.9 + uShaft.y), 0.67)).g;
       float shaft = pow(s1 * 0.65 + s2 * 0.35, 3.0) * 2.2;
       float fall = pow(max(0.0, 1.0 - depth * 0.85), 1.6);
       col += uLightCol * shaft * fall * uAmt.y * lightTop * (0.6 + 0.4 * lightHere) * uLit * 0.22;
@@ -149,10 +156,10 @@ void main() {
     // Air in a land enclosure: humid haze, more higher up where warm air sits.
     float hz = uAmt2.z * (0.35 + 0.65 * (1.0 - tp.y));
     vec3 hazeCol = mix(vec3(0.62, 0.66, 0.6), uLightCol, 0.4) * (0.25 + 0.75 * uLit);
-    col = mix(col, hazeCol, hz * 0.22);
+    col = mix(col, hazeCol, hz * 0.11);
     if (uAmt.y > 0.0) {
       float sx = wp.x / 1100.0 + wp.y / 2200.0;
-      float s1 = texture2D(uCaustic, vec2(fract(sx + uShaft.z), 0.33)).g;
+      float s1 = texture2D(uCaustic, vec2(mirror(sx + uShaft.z), 0.33)).g;
       float shaft = pow(s1, 3.0) * 2.0 * pow(max(0.0, 1.0 - tp.y), 1.4);
       col += uLightCol * shaft * uAmt.y * uLit * 0.09 * (0.5 + hz);
     }
@@ -213,7 +220,7 @@ export class WaterOpticsFX extends Phaser.Renderer.WebGL.Pipelines.PostFXPipelin
     const fr = (v: number) => v - Math.floor(v);
     const tau = Math.PI * 2;
     this.set4f('uDrift', fr(t * 0.011), fr(t * 0.007), fr(-t * 0.009), fr(t * 0.012));
-    this.set4f('uShaft', fr(t * 0.0016), fr(-t * 0.0011), fr(t * 0.0008), 0);
+    this.set4f('uShaft', 2 * fr(t * 0.0008), 2 * fr(-t * 0.00055), 2 * fr(t * 0.0004), 0);
     this.set4f('uPhase', (t * 1.7) % tau, (t * 2.3) % tau, (t * 2.1) % tau, (t * 1.3) % tau);
     this.set1f('uLit', u.lit);
     this.set3f('uWaterCol', ...u.waterCol);

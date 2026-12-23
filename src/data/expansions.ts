@@ -44,8 +44,8 @@ export const EXPANSIONS: ExpansionDef[] = [
   {
     id: 'coldwater', level: 2, floor: 'upstairs', name: 'Coldwater & Temperate Floor',
     blurb: 'Open the upstairs room: six big unheated tanks for hardy temperate fish.',
-    cost: 1500, rent: 12,
-    requires: { reputation: 45, customersServed: 40, capital: 1800, objectives: ['serve_10', 'rep_50'] },
+    cost: 1000, rent: 12,
+    requires: { reputation: 45, customersServed: 40, capital: 1200, objectives: ['serve_10', 'rep_50'] },
     unlocks: ['Upstairs floor with 6 large tanks (200L and 300L)', 'Medaka, rosy barb, hillstream loach and paradise fish', 'Better job applicants'],
     tanks: [
       { id: 'U1', sizeId: 't200', heater: null, filter: 'canister', substrate: 'river_pebbles', background: 'rocky', decor: [['river_stone', 0.3, 1], ['vallisneria', 0.8, 0]] },
@@ -59,8 +59,8 @@ export const EXPANSIONS: ExpansionDef[] = [
   {
     id: 'advanced', level: 3, floor: 'marine', name: 'Advanced Aquatics & Marine',
     blurb: 'A specialist floor: soft-water tropicals and the shop\'s first marine systems.',
-    cost: 4000, rent: 20,
-    requires: { reputation: 55, customersServed: 140, capital: 4500, objectives: ['aquascape'], fishBred: 15, knowledge: 55 },
+    cost: 1900, rent: 20,
+    requires: { reputation: 55, customersServed: 120, capital: 2300, objectives: ['aquascape'], fishBred: 15, knowledge: 55 },
     unlocks: ['Specialist floor with 6 tanks, 3 of them marine', 'German blue ram, clownfish, royal gramma and Banggai cardinal', 'Marine supplies: salt, RO water, live rock and skimmers'],
     tanks: [
       { id: 'M1', sizeId: 't200', heater: 'heater_300', setpoint: 25, filter: 'canister', substrate: 'sand', background: 'blue', waterType: 'marine', decor: [['live_rock', 0.3, 1], ['live_rock', 0.7, 1]] },
@@ -74,8 +74,8 @@ export const EXPANSIONS: ExpansionDef[] = [
   {
     id: 'basement', level: 4, floor: 'basement', name: 'Basement Warehouse & Retail',
     blurb: 'Convert the basement: equipment retail racks, quarantine tanks and storage.',
-    cost: 3000, rent: 15,
-    requires: { reputation: 60, customersServed: 260, capital: 3500, objectives: [] },
+    cost: 2400, rent: 15,
+    requires: { reputation: 60, customersServed: 220, capital: 2700, objectives: [] },
     unlocks: ['Equipment retail: tanks, filters, heaters and setup bundles', 'Customers who come in for equipment', 'Stock capacity 40 → 240 items', 'Two quarantine tanks'],
     tanks: [
       { id: 'Q1', sizeId: 't120', heater: 'heater_150', setpoint: 25, filter: 'sponge', substrate: 'bare', background: 'none', decor: [['java_fern', 0.5, 1]] },
@@ -85,8 +85,8 @@ export const EXPANSIONS: ExpansionDef[] = [
   {
     id: 'reef', level: 5, floor: 'reef', name: 'Reef & Invertebrates',
     blurb: 'Coral reef systems with reef lighting and wavemakers, a frag rack, and nano tanks for shrimp and snails.',
-    cost: 6500, rent: 25,
-    requires: { reputation: 64, customersServed: 380, capital: 7000, objectives: [], fishBred: 30, knowledge: 60 },
+    cost: 5000, rent: 25,
+    requires: { reputation: 64, customersServed: 330, capital: 5400, objectives: [], fishBred: 30, knowledge: 60 },
     unlocks: [
       'Reef floor: three reef systems with reef LEDs and wavemakers, three nano tanks',
       'Corals: soft corals, LPS and SPS, with light, flow and chemistry needs',
@@ -106,8 +106,8 @@ export const EXPANSIONS: ExpansionDef[] = [
   {
     id: 'vivarium', level: 6, floor: 'vivarium', name: 'Vivariums & Terrariums',
     blurb: 'A warm top floor of glass enclosures: planted vivariums for frogs, dry terrariums for geckos and tarantulas, and paludariums with land and a pool.',
-    cost: 7500, rent: 28,
-    requires: { reputation: 68, customersServed: 480, capital: 8000, objectives: [], fishBred: 40, knowledge: 62 },
+    cost: 6200, rent: 28,
+    requires: { reputation: 68, customersServed: 440, capital: 6700, objectives: [], fishBred: 40, knowledge: 62 },
     unlocks: [
       'Vivarium floor: three planted vivariums, two terrariums and two paludariums',
       'Dart frogs, White\'s tree frogs, fire-bellied toads, Chilean rose tarantulas, leopard and crested geckos',

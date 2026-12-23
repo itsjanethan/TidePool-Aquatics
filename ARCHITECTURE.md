@@ -33,6 +33,7 @@ Dependency direction: `data <- sim <- (render, ui) <- game`. `sim` must never im
 | `sim/fish.ts` | FishSystem: creation, hunger, eating, growth, health, death, value |
 | `sim/compat.ts` | Compatibility, stocking capacity, stress targets, suitability checks for advice |
 | `sim/aquascape.ts` | AquascapeSystem: cover, caves, provided habitat tags, layout and beauty scores |
+| `sim/decorLook.ts` | Which shape a placed plant, rock or piece of wood has, alternating within each kind |
 | `sim/tank.ts` | TankSimulation tick plus all player tank actions (feed, maintenance, equipment, decor) |
 | `sim/customers.ts` | CustomerSystem and CustomerAI: spawning, pathing, browsing, reservations, queueing, advice, problems, sales, haggling |
 | `sim/pathfinding.ts` | Grid BFS |
@@ -201,3 +202,19 @@ Two simulation levels still apply: the persistent fish, plants and floating cove
 - `npm run build:artifact`: single-file build reshaped for the hosted claude.ai artifact (`dist-artifact/`).
 - `npm run build:single`: one self-contained HTML (`dist-single/index.html`) for hosts that want a single file. Service worker registration is skipped in this mode.
 - Desktop/Steam/mobile packaging later can wrap `dist/` (Electron, Tauri or Capacitor) without code changes; keep the game free of server dependencies.
+
+## Added in 0.8
+
+| Module | Responsibility |
+| --- | --- |
+| `src/sim/customer/` | A customer visit: `context` (prices, movement, queue), `browse`, `advice`, `till`. `customers.ts` spawns and updates them and re-exports the rest. |
+| `src/sim/proposals.ts` | What staff would buy next, approvals and the restocking allowance. |
+| `src/sim/collection.ts`, `lineage.ts`, `visitor.ts`, `comingUp.ts` | Collection rewards, family records, the travelling dealer, and the list of things to look forward to. |
+| `src/game/guide.ts` | Where the first-day arrow points. |
+| `src/render/shopLife.ts`, `art/shopRoom.ts`, `miniTank.ts` | Shop light, shadows and reactions; room dressing; tanks as seen from the shop floor. |
+| `src/render/tankCamera.ts`, `tank/room.ts` | Zoom, pan and follow; the room and cabinet around the tank. |
+| `src/render/swim.ts`, `strip.ts`, `gait.ts` | Body bending, the mesh it is drawn with, and how each species carries itself. |
+| `src/render/tank/` | Everything drawn in a tank that is not alive: backdrop, scenery layers, plants, surface, equipment, glass. |
+
+The cut-out scenery in `src/render/tank/art/` is generated: `scripts/art/import_sheets.py` prepares the 0.8.1 picture set (thickets, front leaves, floating plants, equipment, cork, moss and sandstone walls, and the second decoration sheets `flora2` and `scape2`), and `scripts/art/make_layers.py` cuts the rest from existing art. Decoration shapes are listed in `cutouts` and `alternatives` in `render/art/aquariumArt.ts`; an alternative can be limited to the settings it suits, so mossy rock never appears in a marine or desert tank.
+

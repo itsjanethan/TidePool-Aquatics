@@ -1,3 +1,4 @@
+import { catalogue } from './projects';
 /**
  * SaveSystem: versioned JSON saves stored in IndexedDB (with localStorage and
  * in-memory fallbacks). See SAVE_SCHEMA.md before changing GameState.
@@ -5,6 +6,7 @@
 import { SAVE_VERSION } from './newGame';
 import { dateString } from './time';
 import type { GameState } from './types';
+import { numberLooks } from './decorLook';
 
 export const SAVE_FORMAT = 'tidepool-save';
 export const SLOTS = ['auto', 'slot1', 'slot2', 'slot3'] as const;
@@ -126,6 +128,7 @@ export function deserialize(raw: unknown): GameState {
  * types, so older files of the same version still load cleanly).
  */
 function normalize(st: GameState): void {
+  catalogue(st);
   st.staff ??= [];
   st.applicants ??= { day: 0, list: [] };
   st.proposals ??= [];
@@ -140,7 +143,10 @@ function normalize(st: GameState): void {
   st.stats.fryEaten ??= 0;
   st.strains ??= {};
   st.demand ??= {};
-  for (const t of Object.values(st.tanks)) t.broods ??= [];
+  for (const t of Object.values(st.tanks)) {
+    t.broods ??= [];
+    numberLooks(t.decor);
+  }
   for (const f of Object.values(st.fish)) {
     f.parents ??= { motherId: null, fatherId: null };
     f.offspringCount ??= 0;

@@ -14,6 +14,7 @@ import { copyPlaytestReport } from './playtest';
 import { isMuted, setMuted } from '../../audio/sfx';
 import { getQuality, QUALITY_LEVELS, qualityLabel, setQuality } from '../../render/quality';
 import { openGoals, reputationEl } from './office';
+import { openCollection } from './collection';
 import { cycle, getPrefs, MOTION_MODES, setPrefs, TEXT_SIZES, type TextSize } from '../displayPrefs';
 
 export function openPauseMenu(c: GameController): void {
@@ -27,6 +28,9 @@ export function openPauseMenu(c: GameController): void {
       { label: 'Help', right: 'H', hint: 'Controls, symbols, water chemistry, habitat numbers and more.', action: () => c.openHelp() },
       { label: 'Save game', right: 'at office PC', hint: `Walk to the office PC (top right) to save, load, export or import. ${AUTOSAVE_TEXT}`, disabled: true },
       { label: 'Goals', action: () => openGoals(c) },
+      { label: 'Collection', action: () => openCollection(c) },
+      // Developer builds only: touch devices have no ` key.
+      ...(__DEV_TOOLS__ ? [{ label: 'Developer tools', hint: 'Jump to any floor or tank, load presets, change money, time and stock.', action: () => { c.ui.remove(scr); c.input.events.emit('press', 'dev'); } }] : []),
       ...settingsItems(c, () => scr.refresh(items())),
       { label: 'How to play', action: () => showHelp(c) },
       { label: 'Copy Playtest Report', hint: 'Copies a short text summary (version, day, money, recent warnings) for bug reports. Nothing is sent anywhere.', action: () => void copyPlaytestReport(c) },
@@ -83,7 +87,7 @@ export function deviceSettingsItems(refresh: () => void): MenuItem[] {
     { label: 'Font', right: p.font === 'pixel' ? 'Pixel' : 'Readable', hint: 'Readable uses your device font for long text. Remembered on this device.', onLeft: font, onRight: font, action: font },
     { label: 'Store camera', right: p.camera === 'near' ? 'Close' : 'Whole floor', hint: 'Close follows you; Whole floor shows the full floor. M or the Map button switches in the store.', onLeft: cam, onRight: cam, action: cam },
   ];
-  if (touch) items.push({ label: 'Tap to move', right: p.tapToMove ? 'On' : 'Off', hint: 'Tap the floor to walk there. Tap what you are facing to use it.', onLeft: tap, onRight: tap, action: tap });
+  items.push({ label: touch ? 'Tap to move' : 'Click to move', right: p.tapToMove ? 'On' : 'Off', hint: 'Pick a spot to walk there, or a tank, person, till or PC to walk up and use it.', onLeft: tap, onRight: tap, action: tap });
   return items;
 }
 

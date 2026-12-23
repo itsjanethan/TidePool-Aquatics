@@ -82,6 +82,9 @@ input:focus { border-color: var(--accent); }
 .menu-list { overflow-y: auto; min-height: 0; flex: 1 1 auto; scrollbar-width: thin; overscroll-behavior: contain; }
 .menu-grid { display: grid; }
 .menu-hint-line { flex: 0 0 auto; min-height: 2.3em; font-size: max(var(--min-text), 0.82em); color: var(--ink-dim); border-top: calc(var(--px) * 1) solid var(--edge-in); margin-top: calc(var(--px) * 2); padding: calc(var(--px) * 2) calc(var(--px) * 3) 0; }
+.menu-hint-line { display: grid; }
+.menu-hint-text, .menu-hint-room, .menu-hint-room > * { grid-area: 1 / 1; }
+.menu-hint-room { display: grid; visibility: hidden; pointer-events: none; }
 .dialogue-choices .menu-hint-line { display: none; }
 .menu-item { position: relative; padding: calc(var(--px) * 1.5) calc(var(--px) * 3) calc(var(--px) * 1.5) calc(var(--px) * 9); cursor: pointer; display: flex; flex-wrap: wrap; justify-content: space-between; gap: calc(var(--px) * 3); }
 .menu-item.selected { background: var(--panel-2); }
@@ -155,6 +158,17 @@ input:focus { border-color: var(--accent); }
   padding: calc(var(--px) * 1.5) calc(var(--px) * 5); font-size: max(var(--min-text), 0.88em); border: calc(var(--px) * 1) solid #20203a; white-space: nowrap; max-width: 62%; overflow: hidden; text-overflow: ellipsis;
 }
 
+/* Ideas from staff: a quiet badge, never a pop-up. */
+.hud-chips { position: absolute; bottom: calc(var(--px) * 21); right: calc(var(--px) * 4); display: grid; gap: calc(var(--px) * 3); justify-items: end; pointer-events: none !important; }
+.hud-chip {
+  pointer-events: auto; cursor: pointer; font: inherit; font-size: max(var(--min-text), 0.88em); padding: calc(var(--px) * 1.5) calc(var(--px) * 4);
+  background: var(--panel, #1c2244); color: var(--ink); border: calc(var(--px) * 1) solid var(--edge-in);
+}
+.hud-ideas.new { color: #14202c; background: var(--accent); border-color: #fff3c0; font-weight: 700; }
+.hud-till { color: #10241a; background: #8ae6a2; border-color: #d8ffe2; font-weight: 700; }
+.hud-chip:hover { filter: brightness(1.12); }
+body.compact .hud-chips { bottom: calc(var(--px) * 3 + 2.6em + 54px); }
+
 /* Toasts ----------------------------------------------------------------- */
 #toasts { display: flex; flex-direction: column; align-items: flex-end; justify-content: flex-start; padding: calc(var(--px) * 34) calc(var(--px) * 4) 0; gap: calc(var(--px) * 2); pointer-events: none !important; }
 .toast {
@@ -211,9 +225,11 @@ input:focus { border-color: var(--accent); }
 }
 
 /* Aquascape -------------------------------------------------------------- */
-.aquascape-ui { position: absolute; inset: 0; }
-.aq-panel { left: auto; right: calc(var(--px) * 18); top: calc(var(--px) * 40); transform: none; min-width: calc(var(--px) * 170); max-width: calc(var(--px) * 190); max-height: calc(var(--px) * 236); font-size: max(var(--min-text), 0.85em); }
-.aq-info { padding: 0 calc(var(--px) * 2) calc(var(--px) * 2); }
+/* Clear of the canvas, so things can be picked up in the tank itself. */
+#screens > .aquascape-ui { position: absolute; inset: 0; pointer-events: none; }
+.aquascape-ui > * { pointer-events: auto; }
+.aq-panel { left: auto; right: calc(var(--px) * 18); top: calc(var(--px) * 40); transform: none; min-width: calc(var(--px) * 170); max-width: calc(var(--px) * 190); height: calc(100% - var(--px) * 66); max-height: calc(var(--px) * 250); font-size: max(var(--min-text), 0.85em); }
+.aq-info { padding: calc(var(--px) * 2); border-top: calc(var(--px) * 1) solid var(--edge-in); }
 .aq-hint {
   position: absolute; left: calc(var(--px) * 10); right: calc(var(--px) * 10); bottom: calc(var(--px) * 24); text-align: center; background: rgba(248, 246, 236, 0.95);
   color: #2a2a38; font-size: max(var(--min-text), 0.8em); padding: calc(var(--px) * 2) calc(var(--px) * 4); border: calc(var(--px) * 1) solid #20203a;
@@ -313,7 +329,7 @@ body.reduce-motion .toast, body.reduce-motion .hud-saved, body.reduce-motion .ta
 .help-symbol { font-size: 1.6em; color: var(--accent); margin-bottom: calc(var(--px) * 2); }
 .menu-item.locked .menu-right { color: var(--warn); }
 .hud-help {
-  position: absolute; top: calc(var(--px) * 30); right: calc(var(--px) * 4); pointer-events: auto; cursor: pointer;
+  position: absolute; bottom: calc(var(--px) * 3); right: calc(var(--px) * 4); pointer-events: auto; cursor: pointer;
   width: calc(var(--px) * 14); height: calc(var(--px) * 14); line-height: calc(var(--px) * 13); text-align: center;
   background: var(--panel, #1c2244); color: var(--accent); border: calc(var(--px) * 1) solid var(--edge-in); font-weight: 700;
 }
@@ -362,7 +378,7 @@ body.has-touch .tv-btn, body.has-touch #ui button { min-height: 44px; }
 body.has-touch .hud-help, body.has-touch .hud-map { width: 44px; height: 44px; line-height: 42px; }
 
 .hud-map {
-  position: absolute; top: calc(var(--px) * 30); right: calc(var(--px) * 21); pointer-events: auto; cursor: pointer;
+  position: absolute; bottom: calc(var(--px) * 3); right: calc(var(--px) * 21); pointer-events: auto; cursor: pointer;
   min-width: calc(var(--px) * 14); height: calc(var(--px) * 14); line-height: calc(var(--px) * 13); text-align: center; padding: 0 calc(var(--px) * 2);
   background: var(--panel, #1c2244); color: var(--ink); border: calc(var(--px) * 1) solid var(--edge-in);
 }
@@ -422,9 +438,12 @@ body.compact.portrait .tv-card.tv-card-empty { display: grid !important; gap: 6p
 .menu-item.nfs .menu-right, .menu-item.nfs.selected .menu-right { color: var(--blue); }
 
 /* Aquascape explanations --------------------------------------------------- */
-.aq-info { max-height: calc(var(--px) * 125); flex: 0 0 auto; overflow-y: auto; touch-action: pan-y; }
-body.compact.portrait .aq-info { max-height: 22vh; }
-body.compact.landscape .aq-info { max-height: 40vh; }
+/* A fixed share of the panel, under the list: what it says can change without moving a single row. */
+.aq-info { height: 38%; flex: 0 0 auto; overflow-y: auto; touch-action: pan-y; }
+.aq-panel > .menu { flex: 1 1 0; }
+.aq-panel .menu-hint-line { display: none; }
+body.compact .aq-info { height: 30%; }
+body.compact .aq-panel { height: auto; }
 .aq-panel > .menu { min-height: calc(var(--px) * 50); }
 .aq-ex { display: grid; gap: calc(var(--px) * 1); line-height: 1.25; }
 .aq-ex-score b { color: var(--accent); }
@@ -446,7 +465,10 @@ body.compact.landscape .aquascape-ui.placing .aq-hint { top: 4px; bottom: 4px; l
 /* The details sit on the side away from the item being placed, so it stays in view. */
 body.compact.landscape .aquascape-ui.placing.ghost-right .aq-hint { left: 4px; right: auto; }
 /* Larger screens: details along the top of the tank, leaving the bed and rockwork visible. */
-body:not(.compact) .aquascape-ui.placing .aq-hint { bottom: auto; top: calc(var(--px) * 24); }
+/* Desktop: a column beside the tank holds the list, then the placing details. The tank view makes room for it. */
+body:not(.compact) .aq-panel { right: calc(var(--px) * 4); top: calc(var(--px) * 24); height: calc(100% - var(--px) * 48); max-height: none; width: calc(var(--px) * 176); min-width: 0; }
+body:not(.compact) .aq-hint { bottom: auto; top: calc(var(--px) * 24); left: calc(var(--px) * 6); right: calc(var(--px) * 188); }
+body:not(.compact) .aquascape-ui.placing .aq-hint { left: auto; right: calc(var(--px) * 4); width: calc(var(--px) * 176); }
 
 .aquascape-ui.placing .aq-hint { text-align: left; }
 .aquascape-ui.placing .aq-place-buttons { justify-content: flex-start; }
@@ -465,3 +487,162 @@ body.portrait .touch-controls[data-mode='minimal'] .ta-b { display: none; }
 .menu-item.ov-attention .menu-right { color: var(--warn); }
 .menu-item.ov-good .menu-right { color: var(--good); }
 .menu-item.ov-empty .menu-right { color: #8a87a0; }
+
+/* Observation controls stay outside the image saved by Photo. */
+.lens { z-index: 100; position:absolute; inset:0; background:#031416; overflow:hidden; font:14px/1.4 system-ui,sans-serif; color:#f5ffff; }
+.lens canvas { width:100%;height:100%;display:block;cursor:grab; }
+.lens-head,.lens-bar { display:flex;align-items:center;gap:6px;position:absolute;left:12px;right:12px; }
+.lens-head {top:12px; text-shadow:0 1px 4px #000; }
+.lens-head > div { margin-right:auto; background:#03171abd; border-radius:14px; padding:9px 15px; }
+.lens-head strong { font-size:16px; }
+.lens-head > div div { font-size:12px;color:#c9ece6; }
+.lens-bar { bottom:12px; justify-content:center;flex-wrap:wrap; }
+.lens button {border:1px solid #ffffff42; background:#03171ad9; border-radius:22px; padding:8px 13px; cursor:pointer;font-weight:600; }
+.lens button[aria-pressed=true],.lens button:hover {color:#062521;background:#92ead7;}
+.lens.clear .lens-head,.lens.clear .lens-bar {display:none;}
+@media(max-width:600px){.lens button {padding:6px 10px;font-size:13px}.lens-head strong{font-size:14px}}
+.loading-lens::after { content:'Preparing 3D view…'; position:absolute; left:50%; top:50%; transform:translate(-50%,-50%); background:#061f24; padding:12px 20px; border-radius:12px; }
+
+/* Let the display tank fill the title screen. The shop keeps its pixel UI. */
+.title-screen { display:flex;flex-direction:column;justify-content:center;gap:clamp(12px,4vh,42px);padding:5vh 6vw; isolation:isolate; font:16px/1.3 system-ui,sans-serif;letter-spacing:0; }
+.title-water, .title-screen::before { position:absolute; inset:0;width:100%;height:100%;z-index:-2;pointer-events:none; }
+.title-water {opacity:0;transition:opacity .5s}
+.title-water.loaded {opacity:1}
+.title-screen::before {content:''; z-index:-1;background:linear-gradient(90deg,#011b20ee 0%,#011b20bd 25%,transparent 60%),linear-gradient(0deg,#021a20aa,transparent 20%)}
+.title-screen .title-logo, body.compact .title-screen .title-logo { position:static;text-align:left;padding:0; }
+.title-screen .logo-main { font:normal clamp(38px,5.4vw,86px)/1.08 Georgia,serif;letter-spacing:-.046em;text-shadow:0 3px 16px #011b20a6;color:#fff8e2; }
+.title-screen .logo-sub { font-weight:400; color:#cceae1; margin-top:8px;font-size:clamp(14px,1.3vw,18px); }
+.title-screen .panel.title-menu,body.compact .title-screen .panel.title-menu {position:relative;inset:auto;transform:none;min-width:0;width:min(310px,43vw);min-height:0;max-height:none;padding:0;box-shadow:none;border:0;background:none}
+.title-screen .menu {min-height:0}
+.title-menu .menu-list { display:flex;flex-direction:column;gap:3px; }
+.title-menu .menu-item {padding:10px 18px;min-height:43px;align-items:center;font-weight:500;border-radius:12px;color:#f8fffa;background:#041f23b8;border:1px solid #afe3e623; }
+.title-menu .menu-item.selected { background:#a2efd6;color:#073c3c;font-weight:650; }
+.title-menu .menu-item.selected::before {content:none}
+.title-menu .menu-hint-line { display:none }
+.title-screen .title-foot { font:14px/1.4 system-ui,sans-serif; left:6vw;bottom:2.5vh;text-align:left;color:#ceebe5; }
+.title-menu .panel-footer {font-size:14px;color:#dcfff5; }
+@media (max-aspect-ratio: 1/1) {
+  .title-screen {justify-content:space-between;align-items:center;padding:5vh 5vw 3vh;gap:12px;}
+  .title-screen::before {background:linear-gradient(#022026c7,transparent 29%,transparent 43%,#021d21ee 80%)}
+  .title-screen .title-logo,body.compact .title-screen .title-logo {text-align:center}
+  .title-screen .logo-main {font-size:clamp(32px,10.6vw,72px)}
+  .title-screen .panel.title-menu,body.compact .title-screen .panel.title-menu {max-height:47%;width:min(380px,100%)}
+  .title-menu .menu-list {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+  .title-menu .menu-item {font-size:15px;justify-content:center;padding:10px 4px;text-align:center}
+  .title-menu .menu-item:nth-child(-n+2) {grid-column:1/-1;}
+  .title-menu .menu-item:last-child:nth-child(odd) {grid-column:1/-1;}
+  .title-screen .title-foot {display:none}
+}
+@media (max-height:500px) and (orientation:landscape){
+  .title-screen {gap:10px;padding:4vh 4vw;}
+  .title-screen .logo-sub,.title-screen .title-foot { display:none }
+  .title-screen .panel.title-menu,body.compact .title-screen .panel.title-menu {width:min(46vw,390px);}
+  .title-menu .menu-list {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px}
+  .title-menu .menu-item {justify-content:center;padding:5px;font-size:14px;}
+}
+@media (prefers-reduced-motion: reduce){.title-water{transition:none}}
+.lens .species-picker {position:relative;cursor:pointer;display:flex;align-items:center;gap:8px;font-weight:600;font-size:14px;color:#effffa;background:#0c423ee8;border:1px solid #a2efd6a6;border-radius:24px;padding:8px 14px;}
+.lens .species-picker::after { content:'';display:block;width:6px;height:6px;border-right:1.5px solid;border-bottom:1.5px solid;transform:translateY(-2px) rotate(45deg); }
+.lens .species-picker select {position:absolute;inset:0;opacity:0;width:100%;height:100%;font-size:16px;cursor:pointer;}
+.lens .species-picker:focus-within{outline:2px solid #fff}
+body.has-touch .lens .species-picker { min-height:44px; }
+.lens-head>div {min-width:0}
+@media (max-width:600px){.lens-bar{left:6px;right:6px;gap:4px}.lens .species-picker{padding:6px 10px;font-size:13px}.lens button{padding:6px 9px}}
+
+/* Keep the glass and surrounding tools subdued so the fish carry the colour. */
+#stage:has(.tank-view-ui) #game canvas {image-rendering:auto;}
+#stage:has(.tank-view-ui) {background:#05151a}
+.tank-view-ui,.fish-compare {font:14px/1.38 system-ui,sans-serif;--ink:#edfffd;--ink-dim:#a2c7c9;--accent:#a5f6dc;--warn:#ffcf83;--panel:#103438}
+.tank-view-ui .tv-top,.tank-view-ui .tv-bar{font-size:14px;background:#061c21f5;gap:8px;padding:6px 12px;min-height:46px;height:auto;align-items:center;}
+.tank-view-ui .tv-top {border-bottom:1px solid #8be4ed25;}
+.tank-view-ui .tv-bar {border-top:1px solid #8be4ed25;flex-wrap:wrap;}
+.tank-view-ui .tv-btn,.lens .compare-btn{font:600 14px/1.3 system-ui,sans-serif;border:1px solid #9ee9e33d;background:#103337;border-radius:24px;color:#e1faf3;padding:9px 15px;}
+.tank-view-ui .tv-btn:hover,.lens .compare-btn:hover {background:#246568;color:white;}
+.tank-view-ui .tv-bar>.tv-btn:nth-child(2),.lens .compare-btn{color:#102e2c;background:#97edd5;border-color:transparent}
+.tank-view-ui .tv-btn .key {font-size:11px;opacity:.76}
+.tank-view-ui .tv-hide {bottom:calc(var(--tv-bar-h,60px) + 10px);font-size:12px;}
+.tank-view-ui .tv-card {background:#082228ed;color:#edfafa;box-shadow:0 10px 25px #03171944;border-radius:16px;border:1px solid #a4e5e533;padding:14px;font-size:14px;max-height:calc(100% - 155px);overflow-y:auto;top:58px;right:14px;width:clamp(255px,25vw,335px);}
+.tank-view-ui .specimen,.specimen {background:radial-gradient(ellipse at 45% 10%,#216362,#071c26 80%);border:none;border-radius:12px;}
+.tank-view-ui .specimen-canvas {height:clamp(78px,14vh,150px);}
+.tank-view-ui .tv-card .fish-name {font-size:17px;line-height:1.3;font-weight:650;color:#a5f6dc;}
+.tank-view-ui .tv-card .small {font-size:13px;}
+.tank-view-ui .tv-card .warn {color:#ffd490;}
+.tv-overview {display:grid;gap:8px;}
+.tv-population {font-size:16px;color:#ebffff;}
+body.compact.portrait .tank-view-ui .tv-card {background:linear-gradient(#09292d,#05151a 90%);border:0;border-radius:0;padding:15px 18px;box-shadow:none;}
+body.compact .tank-view-ui .tv-top {font-size:12px;padding:7px 10px;gap:4px 11px;}
+body.compact .tank-view-ui .tv-btn {font-size:13px;padding:6px 10px;}
+body.compact .tank-view-ui .tv-bar {padding:6px;gap:5px;}
+body.compact .tv-bar .key {display:none;}
+body.compact.portrait .tank-view-ui .tv-bar {display:grid;grid-template-columns:repeat(4,1fr)}
+body.compact.portrait .tank-view-ui .tv-bar .tv-btn {padding:6px 2px;font-size:12px;}
+body.compact.portrait .tank-view-ui .tv-bar > .tv-btn:nth-child(5){grid-column:span 2;}
+body.compact.landscape .tank-view-ui .tv-card {top:55px;max-height:calc(100% - var(--tv-bar-h) - 75px);}
+.lens.comparing .lens-bar,.lens.comparing .lens-head {display:none;}
+.fish-compare {position:absolute;inset:0;z-index:4;background:linear-gradient(150deg,#0b3036f5,#02181cfb);overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;}
+.compare-title,.fish-grid {width:min(1120px,100%);margin:0 auto;}
+.compare-title {display:flex;align-items:center;justify-content:space-between;gap:10px;padding:18px 18px 15px;position:sticky;top:0;z-index:1;background:#09292efc;border-bottom:1px solid #ffffff21;}
+.compare-title strong {font-size:clamp(17px,2.2vw,24px);color:#eafff8}
+.compare-title strong + div {font-size:13px;color:#b2d5d5;margin-top:3px}
+.fish-grid {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(235px,46%),1fr));gap:12px;padding:16px 14px 32px;}
+.lens .fish-grid button {display:flex;flex-direction:column;align-items:flex-start;text-align:left;color:#fff;gap:4px;justify-content:flex-start;background:linear-gradient(165deg,#16484c,#08222a 77%);border:1px solid #93dccc38;border-radius:16px;padding:12px;overflow:hidden;touch-action:pan-y;}
+.lens .fish-grid button:hover,.lens .fish-grid button[aria-pressed=true]{background:linear-gradient(165deg,#22645f,#09272d);color:#ddfff5;border-color:#a4f8df;}
+.lens .fish-grid canvas{display:block;object-fit:contain;width:100%;height:clamp(95px,15vw,165px);cursor:pointer;margin:0 auto 5px;image-rendering:auto;}
+.lens .fish-grid b {font:600 15px/1.32 system-ui,sans-serif;}
+.lens .fish-grid span{font:400 12px/1.4 system-ui,sans-serif;color:#abd1d0}
+@media(max-width:600px){
+ .lens .fish-grid{gap:8px;padding:10px 9px 24px;}
+ .lens .fish-grid button{padding:9px;}
+ .lens .fish-grid b{font-size:13px;}
+ .lens .fish-grid span{font-size:11px;}
+ .lens-head strong {font-size:13px;}
+ .lens-head>div {padding:8px 11px;}
+}
+
+/* Zoom sits above Hide UI on wide screens and at the tank's corner on tall ones. */
+.tank-view-ui .tv-zoom { position: absolute; right: calc(var(--px) * 4); bottom: calc(var(--tv-bar-h, 60px) + 52px); font-size: 12px; pointer-events: auto; }
+.tank-view-ui.tv-hidden .tv-zoom { opacity: 0.35; }
+body.compact.portrait .tank-view-ui .tv-zoom { bottom: auto; right: 10px; top: calc(var(--tank-bottom, 60%) - 54px); background: #061c21c4; }
+body.compact.portrait .tank-view-ui .tv-card { padding-top: 18px; }
+/* Messages drop in below the tank on tall phones, not over the fish. */
+body.compact.portrait #ui:has(.tank-view-ui) #toasts { padding-top: calc(var(--tank-bottom, 40%) + 6px); }
+
+/* Collection, family trees and the travelling dealer ---------------------- */
+.thumb { display: grid; place-items: center; height: 74px; border-radius: 8px; background: radial-gradient(circle at 50% 42%, #2b7f86, #0d2c36 78%); overflow: hidden; }
+.thumb canvas { max-width: 92%; max-height: 66px; width: auto; height: auto; }
+.thumb.blank { background: #10142a; color: #3c4470; font-size: 26px; font-weight: 700; }
+.panel.book .panel-body { max-height: none; flex: 1 1 auto; min-height: 0; }
+.panel.book { height: min(92%, 820px); }
+.panel.book > .menu { flex: 0 0 auto; max-height: 40%; }
+.collection { display: grid; gap: 10px; }
+.col-species { border: 1px solid #2e3a6a; background: #171c3a; padding: 8px 10px; display: grid; gap: 7px; }
+.col-species.complete { border-color: var(--accent); }
+.col-head { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+.col-row { display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 8px; }
+.col-card.unknown { opacity: 0.75; }
+.col-name { font-size: max(var(--min-text), 0.8em); text-align: center; padding-top: 3px; color: var(--ink-dim); }
+.col-card:not(.unknown) .col-name { color: var(--ink); }
+.col-badges { display: flex; flex-wrap: wrap; gap: 6px; }
+.col-badge { font-size: max(var(--min-text), 0.75em); padding: 1px 7px; border: 1px solid #38427a; color: #5d6699; }
+.col-badge.on { border-color: var(--good); color: var(--good); }
+.family { display: grid; gap: 12px; }
+.fam-row { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 10px; }
+.fam-row.four { grid-template-columns: repeat(4, 1fr); }
+.fam-row.two { grid-template-columns: repeat(2, minmax(0, 210px)); justify-content: space-evenly; }
+.fam-row.one { grid-template-columns: minmax(0, 230px); justify-content: center; }
+.fam-card { border: 1px solid #2e3a6a; background: #171c3a; padding: 6px; text-align: center; }
+.fam-card.self { border-color: var(--accent); }
+.fam-card.unknown { opacity: 0.6; }
+.fam-name { padding-top: 4px; overflow-wrap: anywhere; }
+.visitor { display: grid; grid-template-columns: minmax(150px, 220px) 1fr; gap: 14px; align-items: start; }
+.visitor .thumb { height: 130px; }
+.visitor .thumb canvas { max-height: 118px; }
+.menu-item.gold .menu-label { color: var(--accent); }
+.report-best { color: #14202c; background: var(--accent); font-weight: 700; padding: 3px 8px; margin: 6px 0; text-align: center; }
+.soon { padding: 2px 0 2px 14px; position: relative; }
+.soon::before { content: ''; position: absolute; left: 2px; top: 0.55em; width: 6px; height: 6px; background: var(--blue); }
+.soon-birth::before { background: #f08ab0; } .soon-visitor::before { background: var(--accent); } .soon-growth::before { background: var(--good); } .soon-show::before { background: #c08af0; } .soon-goal::before { background: #f0a050; }
+body.compact .visitor { grid-template-columns: 1fr; }
+body.compact .fam-row.four { grid-template-columns: repeat(2, 1fr); }
+/* Sideways phones: the hint stays over the tank, clear of the list. */
+body.compact.landscape .aquascape-ui:not(.placing) .aq-hint { right: calc(min(46%, var(--px) * 165) + 8px); }

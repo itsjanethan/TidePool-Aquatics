@@ -11,6 +11,7 @@ import { createTank, type ActionResult } from './tank';
 import { defaultTerra } from './terrarium';
 import { PALUDARIUM_WATER, VIVARIUM_ROOM_TEMP } from '../data/terra';
 import type { DecorItem, GameState } from './types';
+import { numberLooks } from './decorLook';
 import { OBJECTIVES } from './progression';
 
 export interface Requirement {
@@ -79,7 +80,7 @@ export function buyExpansion(state: GameState, id: string): ActionResult {
       backgroundId: et.background,
     });
     t.waterType = et.waterType ?? 'freshwater';
-    t.decor = et.decor.map(([defId, x, layer], i): DecorItem => ({ uid: `d_${et.id}_${i}`, defId, x, layer, flip: x > 0.5, health: 1, size: getDecor(defId).kind === 'plant' || getDecor(defId).kind === 'coral' ? 0.7 : 1 }));
+    t.decor = numberLooks(et.decor.map(([defId, x, layer], i): DecorItem => ({ uid: `d_${et.id}_${i}`, defId, x, layer, flip: x > 0.5, health: 1, size: getDecor(defId).kind === 'plant' || getDecor(defId).kind === 'coral' ? 0.7 : 1 })));
     if (et.reef) t.reef = { ...et.reef };
     if (et.habitat) {
       // Enclosures: a climate instead of (or, in a paludarium, beside) the water.

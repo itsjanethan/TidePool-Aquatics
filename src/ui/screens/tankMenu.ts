@@ -21,6 +21,7 @@ import { helpItem, helpLink } from './help';
 import { locked } from './locks';
 import type { FishEntity } from '../../sim/types';
 import { h } from '../dom';
+import { openFamily } from './family';
 import { incomingCount, incomingSummary } from '../../sim/incoming';
 import { openIncoming } from './incoming';
 import { openReefCare } from './reef';
@@ -39,12 +40,12 @@ export function openTankMenu(c: GameController, tankId: string): void {
     const report = diagnoseTank(s, tank);
     return [
       ...issueItems(c, tankId, report, screen, 3),
+      { label: 'View Tank', hint: 'Watch your fish up close.', action: () => c.openTankView(tankId) },
+      locked(c, 'maintenance', { label: 'Feed', right: tank.habitat && enclosureFeeder(s, tank) ? feederRight(s, tank) : `food: ${Math.floor(s.foodUnits)}`, action: () => openFeed(c, tankId, screen) }),
       { label: 'Tank Status', right: STATUS_LABEL[report.status], hint: 'Every issue and the habitat numbers (cover, caves, swimming space) for this tank.', action: () => openTankStatus(c, tankId, screen) },
       ...(incomingCount(s, tankId)
         ? [{ label: `On order (${incomingCount(s, tankId)})`, right: 'not arrived', className: 'incoming', hint: `${incomingSummary(s, tankId)}. See what will be here after delivery, or cancel.`, action: () => openIncoming(c, tankId, () => screen.refresh(items())) }]
         : []),
-      { label: 'View Tank', hint: 'Watch your fish up close.', action: () => c.openTankView(tankId) },
-      locked(c, 'maintenance', { label: 'Feed', right: tank.habitat && enclosureFeeder(s, tank) ? feederRight(s, tank) : `food: ${Math.floor(s.foodUnits)}`, action: () => openFeed(c, tankId, screen) }),
       { label: `Livestock (${n})`, action: () => openLivestock(c, tankId) },
       isLandOnly(tank)
         ? { label: 'Climate check', hint: 'Humidity, temperature, basking spot, ventilation, mould, waste and the water dish, against what these animals need.', action: () => openWaterTest(c, tankId) }
@@ -300,6 +301,24 @@ export function openFishDetail(c: GameController, f: FishEntity, onChange: () =>
               });
             },
           }),
+      {
+        label: f.name ? `Rename ${f.name}` : 'Give it a name',
+        disabled: !f.alive,
+        hint: 'A named animal is kept: it is marked not for sale and gets a mention when something happens to it.',
+        action: () => {
+          void c.ui.prompt('What shall we call it?', 'Name', f.name ?? '', 16).then((name) => {
+            const n = name?.trim();
+            if (!n) return;
+            f.name = n;
+            if (!f.notForSale) setNotForSale(s, [f.id], true, c.sim?.customerCtx);
+            c.ui.toast(`Say hello to ${n}.`, 'good', 2500);
+            scr.refresh(items());
+            scr.renderBody();
+            onChange();
+          });
+        },
+      },
+      { label: 'Family tree', hint: 'Parents, grandparents, brothers, sisters and young.', action: () => openFamily(c, f) },
       {
         label: 'Not for sale',
         right: f.notForSale ? 'On' : 'Off',

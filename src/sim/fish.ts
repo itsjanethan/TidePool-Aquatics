@@ -148,12 +148,17 @@ export function fishValue(f: FishEntity): number {
   return sp.retailPrice * morph.priceMultiplier * traitValue(f) * sizeFactor * qualityFactor * healthFactor * bredFactor * strainFactor;
 }
 
+/** "Marble Angelfish", without repeating a word the species name already has ("Ocellaris Clownfish"). */
+export function varietyName(speciesId: string, morphId: string): string {
+  const sp = getSpecies(speciesId);
+  const look = getMorph(sp, morphId).name;
+  return sp.commonName.toLowerCase().startsWith(look.toLowerCase()) ? sp.commonName : `${look} ${sp.commonName}`;
+}
+
 export function displayName(f: FishEntity): string {
-  const sp = getSpecies(f.speciesId);
-  const morph = getMorph(sp, f.morphId);
   if (f.name) return f.name;
   const traits = traitLabels(f);
-  return `${traits.length ? `${traits.join(' ')} ` : ''}${morph.name} ${sp.commonName}`;
+  return `${traits.length ? `${traits.join(' ')} ` : ''}${varietyName(f.speciesId, f.morphId)}`;
 }
 
 export interface FishEnv {

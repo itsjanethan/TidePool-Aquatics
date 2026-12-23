@@ -18,6 +18,42 @@ export function canAfford(state: GameState, amount: number): boolean {
   return state.money >= amount - 1e-9;
 }
 
+/**
+ * How far into the red the shop can go. Suppliers let you have fish and food on
+ * account up to this, and bills never push the till below it, so a bad week is a
+ * setback to trade out of and never a dead end.
+ */
+export function overdraftLimit(state: GameState): number {
+  return 150 + 100 * Math.max(1, state.shopLevel ?? 1);
+}
+
+/** Pays for something the shop cannot trade without (livestock, food), on account if need be. */
+export function spendEssential(state: GameState, amount: number, note: string): boolean {
+  if (state.money - amount < -overdraftLimit(state)) return false;
+  return spend(state, amount, note, true);
+}
+
+export interface DailyBills {
+  rent: number;
+  electricity: number;
+  wages: number;
+  /** Bills let off because the shop is at its overdraft limit. */
+  waived: number;
+}
+
+/** Charges the day's bills: wages first, then power, then rent, stopping at the overdraft limit. */
+export function chargeDailyBills(state: GameState): DailyBills {
+  const c = dailyRunningCosts(state);
+  const out: DailyBills = { rent: 0, electricity: 0, wages: 0, waived: 0 };
+  for (const [key, note] of [['wages', 'Wages'], ['electricity', 'Electricity'], ['rent', 'Rent']] as const) {
+    const pay = round(Math.min(c[key], Math.max(0, state.money + overdraftLimit(state))), 2);
+    if (pay > 0) spend(state, pay, note, true);
+    out[key] = pay;
+    out.waived = round(out.waived + c[key] - pay, 2);
+  }
+  return out;
+}
+
 /** Deducts money. Returns false (and changes nothing) if unaffordable unless `allowDebt`. */
 export function spend(state: GameState, amount: number, note: string, allowDebt = false): boolean {
   if (amount <= 0) return true;

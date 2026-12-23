@@ -1,3 +1,4 @@
+import { catalogue } from './projects';
 /**
  * New game factory: the inherited starter shop.
  */
@@ -10,6 +11,7 @@ import { initObjectives } from './progression';
 import { refreshSupplierStock, SUPPLIERS } from './supplier';
 import { createTank } from './tank';
 import type { DecorItem, GameState, TankState } from './types';
+import { numberLooks } from './decorLook';
 
 export const SAVE_VERSION = 3;
 export const START_MINUTE = 8 * 60 + 40; // Day 1, 08:40
@@ -91,7 +93,7 @@ export function newGame(opts: { seed?: number; playerName?: string; shopName?: s
       substrateId: st.substrate,
       backgroundId: st.background,
     });
-    t.decor = st.decor.map(([defId, x, layer], i): DecorItem => ({ uid: `d_${st.id}_${i}`, defId, x, layer, flip: x > 0.5, health: 0.9, size: getDecor(defId).kind === 'plant' ? rng.range(0.85, 1.15) : 1 }));
+    t.decor = numberLooks(st.decor.map(([defId, x, layer], i): DecorItem => ({ uid: `d_${st.id}_${i}`, defId, x, layer, flip: x > 0.5, health: 0.9, size: getDecor(defId).kind === 'plant' ? rng.range(0.85, 1.15) : 1 })));
     if (st.floating) t.floating = { ...st.floating };
     t.ownedSubstrates = [st.substrate];
     t.ownedBackgrounds = [st.background];
@@ -117,5 +119,6 @@ export function newGame(opts: { seed?: number; playerName?: string; shopName?: s
 
   for (const s of SUPPLIERS) refreshSupplierStock(state, rng, s.id, 1);
   state.rngState = rng.state;
+  catalogue(state);
   return state;
 }

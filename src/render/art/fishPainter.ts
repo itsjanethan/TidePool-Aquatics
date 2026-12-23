@@ -210,7 +210,7 @@ function profile(shape: Phenotype['shape'], t: number): { v: number; s: ShapeDef
   return { v, s };
 }
 
-function geometry(p: Phenotype, L: number): Geo {
+export function geometry(p: Phenotype, L: number): Geo {
   // L is the nominal length (body + a standard forked tail) so individuals of
   // one species share a body size whatever their tail.
   const bodyLen = Math.max(10, Math.round(L / (1 + TAIL_REL.fork)));
@@ -525,14 +525,14 @@ function paint(p: Phenotype, g: Geo, phase: number, yaw: number): Frame {
   return fr;
 }
 
-function patternColour(type: string, colour: RGB, t: number, v: number, p: Phenotype): RGB {
+export function patternColour(type: string, colour: RGB, t: number, v: number, p: Phenotype): RGB {
   if (type === 'neon') return v > 0.45 && t < 0.55 ? (p.albino ? NEON_RED_ALBINO : NEON_RED) : colour;
   if (type === 'gradient') return colour;
   return colour;
 }
 
 /** Strength 0..1 of a pattern at a body pixel. */
-function bodyPattern(type: string, t: number, v: number, i: number, y: number, bodyLen: number, bodyH: number, seed: number, phase: number): number {
+export function bodyPattern(type: string, t: number, v: number, i: number, y: number, bodyLen: number, bodyH: number, seed: number, phase: number): number {
   switch (type) {
     case 'neon': {
       // Iridescent stripe through the upper middle; red lower rear handled by colour.

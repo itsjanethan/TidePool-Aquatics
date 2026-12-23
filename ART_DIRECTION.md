@@ -3,7 +3,7 @@
 ## Two visual identities
 
 - **Shop world:** charming, readable, deliberately retro. Late-era handheld RPG interiors: clean top-down tiles, small expressive characters, dense but readable rooms, chunky dialogue boxes.
-- **Habitat view (the tank):** near-realistic since v0.7: believable anatomy, lit materials, translucent fins and leaves, real water optics (caustics on surfaces, light shafts, depth absorption, the surface mirror, glass), and vivariums that read like real planted enclosures. Stepping into a tank should feel like a reward, and players should want to stop and watch. Everything is still generated in code from simulation state, so every tank shows its own condition.
+- **Habitat view (the tank):** near-realistic since v0.7: believable anatomy, lit materials, translucent fins and leaves, real water optics (caustics on surfaces, light shafts, depth absorption, the surface mirror, glass), and vivariums that read like real planted enclosures. Stepping into a tank should feel like a reward, and players should want to stop and watch. The standard view shows the live tank condition. The optional 3D camera combines procedural models with an illustrated habitat background.
 
 Everything is original. Never copy assets, characters, maps, music, sprites or code from existing games. Photo references are quality targets, never assets to trace.
 
@@ -191,3 +191,9 @@ Each tank shows a tiny live view: water tint from clarity and algae, little plan
 - Disease visuals (white spots, fin rot), egg sprites on glass and plants.
 - Blackwater (leaf litter, tannin tint), marine palette, coral and live rock.
 - Paludarium and vivarium habitat views (land, emergent plants, misting).
+
+## Observation camera in 0.7.1
+
+The observation renderer uses new textures generated with OpenAI image generation in src/render/observe/textures. Each species has a separate atlas region. The tetra and cory have individually measured cross sections and fin opacity. Other species use shared cross sections by body type, with morph-specific colours or alternate textures. The rasteriser uses depth, simulated swimming speed, spine motion, translucent fins and animated lighting. These side profiles support limited turns. They are not fully sculpted models.
+
+The title uses a choreographed demonstration. The shop camera draws the actual residents and responds to light, cloudiness, algae and dirt. Scenic backdrops are representative habitats. Use Layout or the standard tank view to see purchased decor and actual hiding places.

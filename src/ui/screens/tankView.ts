@@ -36,15 +36,27 @@ export class TankViewScreen implements Screen {
     this.card = h('div', { class: 'tv-card' });
     const btn = (label: string, key: string, fn: () => void) => h('button', { class: 'tv-btn', onclick: (e: Event) => { e.stopPropagation(); fn(); } }, h('span', { class: 'key' }, key), label);
     this.zBtn = btn('Tank menu', 'Z', () => this.handle('confirm'));
+    const inspect=async (compare=false)=>{
+      if(this.blocking)return;
+      this.blocking=true;this.el.classList.add('loading-lens');
+      try {
+        const {observe}=await import('../../render/observe/viewer');
+        if(c.ui.top()===this)observe(c,scene,scene.tankRenderer,this.tank,false,compare);
+      }catch{c.ui.toast('The aquarium could not load. Please try again.','warn');}
+      finally{this.blocking=false;this.el.classList.remove('loading-lens');}
+    };
     const bar = h('div', { class: 'tv-bar' },
       h('span', { class: 'tv-lockable' }, btn('Feed', 'F', () => this.handle('feed'))),
+      btn('Observe 3D','',()=>void inspect()),
+      btn('Compare','',()=>void inspect(true)),
       btn('Next fish', 'E', () => this.handle('tab')),
       this.zBtn,
       h('span', { class: 'tv-lockable' }, btn('Aquascape', 'R', () => this.scene.openAquascape())),
       btn('Back', 'X', () => this.handle('back')),
     );
     this.hideBtn = h('button', { class: 'tv-btn tv-hide', title: 'Hide or show the tank view UI', onclick: (e: Event) => { e.stopPropagation(); this.toggleHidden(); } }, 'Hide UI');
-    this.el = h('div', { class: 'tank-view-ui' }, this.top, this.card, bar, this.hideBtn);
+    const zoom = h('button', { class: 'tv-btn tv-zoom', title: 'Look closer (or pinch, scroll, double tap)', onclick: (e: Event) => { e.stopPropagation(); this.scene.zoomStep(); } }, 'Zoom');
+    this.el = h('div', { class: 'tank-view-ui' }, this.top, this.card, bar, this.hideBtn, zoom);
     window.addEventListener('pointermove', this.onPointer);
     window.addEventListener('pointerdown', this.onPointer);
     this.refreshTop();
@@ -102,7 +114,7 @@ export class TankViewScreen implements Screen {
       this.card.append(
         h('div', { class: 'tv-overview' },
           h('div', { class: 'fish-name' }, t.habitat ? `${t.name} · ${t.habitat}` : `${t.name} · ${t.litres}L`),
-          h('div', null, speciesSummary(s, t.id) || (t.habitat ? 'No animals' : 'No fish')),
+          h('div', {class:'tv-population'}, speciesSummary(s, t.id) || (t.habitat ? 'No animals' : 'No fish')),
           h('div', { class: 'warn' }, tankStatusLine(s, t)),
           h('div', { class: 'small' }, t.habitat ? 'Tap an animal to see it up close. Next steps through them.' : 'Tap a fish to see it up close. Next fish steps through them.')),
       );

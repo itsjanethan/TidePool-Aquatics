@@ -1,3 +1,4 @@
+import type { TitleScene } from '../../render/scenes/TitleScene';
 /** Title screen and new-game form. */
 import { APP_VERSION } from '../../version';
 import type { GameController } from '../../game/GameController';
@@ -24,7 +25,7 @@ class TitleScreen implements Screen {
       { class: 'title-screen' },
       h('div', { class: 'title-logo' }, h('div', { class: 'logo-main' }, GAME_TITLE), h('div', { class: 'logo-sub' }, 'A little fish shop with big ambitions')),
       h('div', { class: 'panel title-menu' }, this.menu.el, latestText ? h('div', { class: 'panel-footer' }, latestText) : null),
-      h('div', { class: 'title-foot' }, `v${GAME_VERSION}${DEV_ALLOWED ? ' · dev mode (press ` in game)' : ''} · Arrow keys + Z, tap or click`),
+      h('div', { class: 'title-foot' }, `v${GAME_VERSION}${DEV_ALLOWED ? ' · test build (Menu > Developer tools)' : ''} · Arrow keys + Z, tap or click`),
     );
   }
   handle(a: Action): boolean {
@@ -35,11 +36,17 @@ class TitleScreen implements Screen {
 export async function showTitle(c: GameController): Promise<void> {
   c.ui.clear();
   const latest = await c.saves.latest();
+  // A game can start while the saves are being read (?sandbox does); don't cover it with the title.
+  if (c.inGame) {
+    document.getElementById('opening')?.remove();
+    return;
+  }
   const items: MenuItem[] = [];
   if (__DEV_TOOLS__) items.push({ label: 'Developer Sandbox', hint: 'Developer build only: everything unlocked, separate saves.', action: () => void import('../../dev/sandboxScreen').then((m) => m.startSandbox(c)) });
   if (latest) items.push({ label: 'Continue', hint: `${latest.shopName} · ${latest.dateLabel}`, action: () => void c.load(latest.slot) });
   items.push(
     { label: 'New Game', action: () => showNewGame(c) },
+    { label: 'Explore in 3D', hint: 'Watch the display tank. This preview leaves your shop and saves untouched.', action: () => void (c.game.scene.getScene('Title') as TitleScene).preview() },
     { label: 'Load Game', action: () => void openSaveSlots(c, 'load', true) },
     { label: 'Import Save File', action: () => importSave(c) },
     { label: 'Import Save Text', hint: 'Paste text from Export Save.', action: () => importSaveText(c) },
@@ -48,6 +55,7 @@ export async function showTitle(c: GameController): Promise<void> {
   );
   const latestText = latest ? `Last played: ${latest.shopName}, ${latest.dateLabel}, ${formatMoney(latest.money)}` : '';
   c.ui.push(new TitleScreen(c, items, latestText));
+  document.getElementById('opening')?.remove();
 }
 
 class NewGameScreen implements Screen {

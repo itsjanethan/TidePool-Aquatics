@@ -156,7 +156,7 @@ export function phenotypeFrom(inp: PhenotypeInput, fishForTraits?: FishEntity): 
   const livebearer = sp.breeding.method === 'livebearer';
 
   // Colours: male morph colours, female overrides fade in with maturity.
-  const female = inp.sex === 'female' && morph.female ? { ...morph, ...morph.female } : morph;
+  const female = morph.female ? { ...morph, ...morph.female } : morph;
   const femaleT = inp.sex === 'female' ? 1 : livebearer ? 1 - maturity : 0; // juvenile livebearers look female
   const pick = (key: 'body' | 'belly' | 'fin' | 'accent') => lerpRgb(hexRgb(morph[key]), hexRgb(female[key]), morph.female ? femaleT : 0);
   let body = pick('body');

@@ -22,7 +22,7 @@ const k = view.k || 1;
 const g0 = layout.layout!.game;
 
 const game = new Phaser.Game({
-  type: Phaser.AUTO,
+  type: new URLSearchParams(location.search).get('graphics') === 'canvas' ? Phaser.CANVAS : Phaser.AUTO,
   parent: 'game',
   width: Math.max(1, Math.round(g0.w * k)),
   height: Math.max(1, Math.round(g0.h * k)),

@@ -29,7 +29,7 @@ export function openRetail(c: GameController): void {
       const n = s.retail[r.id] ?? 0;
       list.push({
         label: r.name,
-        right: `${n} in stock · ${formatMoney(retailPrice(s, r.id))}`,
+        right: `${s.retailTargets?.[r.id] ? "Auto · " : ""}${n} in stock · ${formatMoney(retailPrice(s, r.id))}`,
         hint: `${r.description}${r.contains ? ` Contains: ${[...r.contains.map((x) => getRetailItem(x).name), ...(r.extras ?? [])].join(', ')}.` : ''} Buy-in ${formatMoney(r.wholesale)}, margin ${formatMoney(retailMargin(s, r.id))}. Uses ${r.space} space.`,
         className: n === 0 ? 'dim' : '',
         action: () => openRetailItem(c, r.id, () => scr.refresh(items())),
@@ -64,6 +64,17 @@ function openRetailItem(c: GameController, id: string, done: () => void): void {
   const items = (): MenuItem[] => [
     locked(c, 'buy', { label: 'Buy 1', right: formatMoney(r.wholesale), action: () => buy(1) }),
     locked(c, 'buy', { label: 'Buy 5', right: formatMoney(r.wholesale * 5), action: () => buy(5) }),
+    locked(c, 'order', {
+      label: 'Standing order', right: s.retailTargets?.[id] ? 'Top up to ' + s.retailTargets[id] : 'Off',
+      hint: 'At opening, buy up to the chosen total. Keep £500 in reserve. Tap to cycle through Off, 1, 2 and 5.',
+      action: () => {
+        const targets = s.retailTargets ??= {};
+        const choices = [0, 1, 2, 5];
+        targets[id] = choices[(choices.indexOf(targets[id] ?? 0) + 1) % choices.length];
+        scr.refresh(items());
+        done();
+      },
+    }),
     locked(c, 'price', { label: 'Price', right: formatMoney(retailPrice(s, id)), hint: `Left / Right to change by £1. Suggested ${formatMoney(r.retail)}.`, onLeft: () => setPrice(-1), onRight: () => setPrice(1) }),
     { label: 'Back', action: () => c.ui.remove(scr) },
   ];

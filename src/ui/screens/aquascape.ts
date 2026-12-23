@@ -4,6 +4,7 @@
  * and plants appear as a translucent ghost that can be positioned, and
  * Cancel restores the tank exactly.
  */
+import { nextLook } from '../../sim/decorLook';
 import { coverPercent } from '../../sim/habitat';
 import type Phaser from 'phaser';
 import type { GameController } from '../../game/GameController';
@@ -14,6 +15,7 @@ import { buyFloating, plantFloatingFromStorage } from '../../sim/floating';
 import { getSpecies } from '../../data/species';
 import type { TankScene } from '../../render/scenes/TankScene';
 import { RES } from '../../render/res';
+import { VIEW } from '../../render/tankRenderer';
 import { summarizeAquascape } from '../../sim/aquascape';
 import { fishInTank } from '../../sim/fish';
 import { decorRefusal, MAX_DECOR, placeDecorFromStorage, plantFromStorage, removeToStorage, sizeLabel } from '../../sim/plants';
@@ -37,6 +39,8 @@ interface Placing {
   source: 'buy' | 'storage-decor' | 'storage-plant' | 'move';
   potUid?: string;
   moveUid?: string;
+  /** The shape it will have, when it already has one (moving). */
+  look?: number;
 }
 
 const NEW_PLANT_SIZE = 0.6;
@@ -78,10 +82,83 @@ export class AquascapeScreen implements Screen {
     this.placeButtons = h('div', { class: 'aq-place-buttons' },
       pb('◀', 'left'), pb('▶', 'right'), this.upBtn, this.downBtn, pb('Place', 'confirm', 'aq-pb-ok'), pb('Cancel', 'back'));
     this.hint = h('div', { class: 'aq-hint' }, this.placeInfo, this.hintText, this.placeButtons);
-    this.panel = h('div', { class: 'panel aq-panel' }, this.title, this.info, this.menu.el);
+    this.panel = h('div', { class: 'panel aq-panel' }, this.title, this.menu.el, this.info);
     this.el = h('div', { class: 'aquascape-ui' }, this.panel, this.hint);
     this.cursor = scene.add.graphics().setDepth(45);
+    this.renderer.editing = true;
+    scene.input.on('pointerdown', this.onDown, this);
+    scene.input.on('pointermove', this.onMove, this);
+    scene.input.on('pointerup', this.onUp, this);
     this.showMain();
+  }
+
+  // -------------------------------------------------------------------------
+  // Direct handling: pick things up in the tank with a finger or the mouse
+
+  /** Pointer press in progress: where it began and whether it has become a drag. */
+  private press: { x: number; y: number; dragged: boolean; uid?: string; grab: number } | null = null;
+
+  /** Where along the tank and how deep a point in the picture is. */
+  private spotAt(p: Phaser.Input.Pointer, grab = 0): { x: number; layer: 0 | 1 | 2 } {
+    const f = (p.worldY - VIEW.surface) / (VIEW.floor - VIEW.surface);
+    return { x: clamp(this.renderer.tankX(p.worldX) - grab, 0, 1), layer: f < 0.62 ? 0 : f < 0.86 ? 1 : 2 };
+  }
+
+  private itemAt(p: Phaser.Input.Pointer): string | undefined {
+    const near = this.tank.decor.filter((d) => {
+      const b = this.renderer.decorBounds(d);
+      return p.worldX > b.x + b.w * 0.12 && p.worldX < b.x + b.w * 0.88 && p.worldY > b.y + b.h * 0.08 && p.worldY < b.y + b.h + 8;
+    });
+    // Whatever stands in front wins, then the smaller item.
+    return near.sort((a, b) => b.layer - a.layer || this.renderer.decorBounds(a).w - this.renderer.decorBounds(b).w)[0]?.uid;
+  }
+
+  private onDown(p: Phaser.Input.Pointer): void {
+    if (this.c.ui.top() !== this) return;
+    if (this.mode === 'place') {
+      this.press = { x: p.worldX, y: p.worldY, dragged: false, grab: 0 };
+      Object.assign(this.placing!, this.spotAt(p));
+      this.setHint();
+      return;
+    }
+    if (this.mode !== 'main' && this.mode !== 'edit') return;
+    const uid = this.itemAt(p);
+    const d = this.tank.decor.find((x) => x.uid === uid);
+    this.press = d ? { x: p.worldX, y: p.worldY, dragged: false, uid, grab: this.renderer.tankX(p.worldX) - d.x } : null;
+  }
+
+  private onMove(p: Phaser.Input.Pointer): void {
+    if (this.c.ui.top() !== this) return;
+    const mouse = !p.wasTouch;
+    if (this.mode === 'place' && this.placing && (mouse || (p.isDown && this.press))) {
+      if (this.press && Math.hypot(p.worldX - this.press.x, p.worldY - this.press.y) > 14) this.press.dragged = true;
+      Object.assign(this.placing, this.spotAt(p, this.press?.grab ?? 0));
+      this.setHint();
+      return;
+    }
+    if (this.press?.uid && p.isDown && !this.press.dragged && Math.hypot(p.worldX - this.press.x, p.worldY - this.press.y) > 14) {
+      const d = this.tank.decor.find((x) => x.uid === this.press!.uid);
+      if (!d) return;
+      this.press.dragged = true;
+      this.startPlace({ defId: d.defId, x: d.x, layer: d.layer, size: d.size, look: d.look, source: 'move', moveUid: d.uid });
+    }
+  }
+
+  private onUp(p: Phaser.Input.Pointer): void {
+    const press = this.press;
+    this.press = null;
+    if (!press || this.c.ui.top() !== this) return;
+    if (this.mode === 'place') {
+      // Let go of something you were carrying, or click with the mouse: put it here. A finger tap only aims.
+      if ((press.uid && press.dragged) || !p.wasTouch) this.confirmPlace();
+      return;
+    }
+    if (press.uid && !press.dragged) {
+      this.enterEdit();
+      this.editIndex = Math.max(0, this.tank.decor.findIndex((d) => d.uid === press.uid));
+      this.setHint();
+      this.editItemMenu();
+    }
   }
 
   private get tank() {
@@ -208,7 +285,7 @@ export class AquascapeScreen implements Screen {
   private onBrowse(): void {
     if (this.mode === 'main') {
       const p = this.browsePreview();
-      this.renderer.setGhost(p ? { defId: p.defId, x: p.x, layer: p.layer, size: p.size } : null);
+      this.renderer.setGhost(p ? this.ghostOf(p) : null);
       const fp = this.floatPreviews[this.menu.index] ?? null;
       this.renderer.setFloatingPreview(fp);
       this.setHint(p ? 'Preview shown in the tank. Confirm to position it.' : fp ? 'Preview shown on the surface.' : undefined);
@@ -270,6 +347,11 @@ export class AquascapeScreen implements Screen {
 
   // -------------------------------------------------------------------------
   // Placement
+
+  /** The preview shows the very shape that will be placed. */
+  private ghostOf(p: Placing) {
+    return { defId: p.defId, x: p.x, layer: p.layer, size: p.size, look: p.look ?? nextLook(this.tank.decor, p.defId) };
+  }
 
   private startPlace(p: Placing): void {
     if (p.source !== 'move' && this.tank.decor.length >= MAX_DECOR) {
@@ -342,8 +424,9 @@ export class AquascapeScreen implements Screen {
     if (!d) return;
     const def = getDecor(d.defId);
     const items: MenuItem[] = [
-      { label: 'Move', action: () => { this.c.ui.remove(scr); this.startPlace({ defId: d.defId, x: d.x, layer: d.layer, size: d.size, source: 'move', moveUid: d.uid }); } },
+      { label: 'Move', action: () => { this.c.ui.remove(scr); this.startPlace({ defId: d.defId, x: d.x, layer: d.layer, size: d.size, look: d.look, source: 'move', moveUid: d.uid }); } },
     ];
+    if (this.renderer.looks(d.defId) > 1) items.push({ label: 'Change its shape', hint: 'Swap this one for a different-looking specimen. Free, and only its looks change.', action: () => { d.look = (d.look ?? 0) + 1; this.c.ui.remove(scr); this.refreshInfo(); } });
     if (def.kind === 'plant') items.push({ label: 'Cuttings and trimming', action: () => { this.c.ui.remove(scr); openPlantActions(this.c, t, d.uid, () => this.refreshInfo()); } });
     if (def.kind === 'coral') items.push({ label: 'Coral details and fragging', action: () => { this.c.ui.remove(scr); openCoral(this.c, t.id, d.uid, () => this.refreshInfo()); } });
     items.push(
@@ -372,12 +455,12 @@ export class AquascapeScreen implements Screen {
       this.upBtn.textContent = coral ? '▲ Higher' : '▲ Back';
       this.downBtn.textContent = coral ? '▼ Lower' : '▼ Front';
       const where = coral ? `height (${['top of rock', 'middle of rock', 'sand'][this.placing.layer]})` : `depth (${['back', 'middle', 'front'][this.placing.layer]})`;
-      this.hintText.textContent = `${this.placing.source === 'move' ? 'Moving' : 'Placing'} ${def.name}${cost} · ◀▶ position · ▲▼ ${where} · Z confirm · X cancel`;
+      this.hintText.textContent = `${this.placing.source === 'move' ? 'Moving' : 'Placing'} ${def.name}${cost} · point or drag to aim, or ◀▶ position · ▲▼ ${where} · Z confirm · X cancel`;
     } else if (this.mode === 'edit') {
       const d = this.tank.decor[this.editIndex];
       this.hintText.textContent = d ? `${getDecor(d.defId).name}${getDecor(d.defId).kind === 'plant' ? ` (${sizeLabel(d.size)})` : ''} · ◀▶ select · Z options · R to stockroom · X back` : '';
     } else {
-      this.hintText.textContent = 'Highlight an item to see what it adds and its effect on the score before you buy or place it.';
+      this.hintText.textContent = 'Drag anything in the tank to move it, or tap it for options. Pick something from the list to add it.';
     }
   }
 
@@ -417,11 +500,13 @@ export class AquascapeScreen implements Screen {
 
   update(dt: number): void {
     this.time += dt;
+    const w = this.panel.offsetWidth;
+    if (w) this.el.dataset.side = document.body.classList.contains('portrait') ? '0' : String(w + 14);
     const g = this.cursor;
     g.clear();
     if (this.mode === 'place' && this.placing) {
       const p = this.placing;
-      this.renderer.setGhost({ defId: p.defId, x: p.x, layer: p.layer, size: p.size });
+      this.renderer.setGhost(this.ghostOf(p));
       this.el.classList.toggle('ghost-right', p.x > 0.5);
       // Short phone screens in landscape get the short version so the buttons stay visible.
       const short = document.body.classList.contains('compact') && document.body.classList.contains('landscape');
@@ -494,6 +579,10 @@ export class AquascapeScreen implements Screen {
   }
 
   onClose(): void {
+    this.renderer.editing = false;
+    this.scene.input.off('pointerdown', this.onDown, this);
+    this.scene.input.off('pointermove', this.onMove, this);
+    this.scene.input.off('pointerup', this.onUp, this);
     this.renderer.setLook({});
     this.renderer.setGhost(null);
     this.renderer.setFloatingPreview(null);

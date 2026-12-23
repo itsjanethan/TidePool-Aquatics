@@ -2,8 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { fishInTank } from '../src/sim/fish';
 import { spawnCustomer, queueCustomers } from '../src/sim/customers';
 import {
-  approveProposal, dismissStaff, makeAquascapeProposal, makeStockProposal, maintenanceJobs, openProposals, practise, predictDecor, refreshApplicants, rollApplicant, wageFor,
+  dismissStaff, maintenanceJobs, practise, refreshApplicants, rollApplicant, wageFor,
 } from '../src/sim/staff';
+import { approveProposal, makeAquascapeProposal, makeStockProposal, openProposals, predictDecor } from '../src/sim/proposals';
 import { summarizeAquascape } from '../src/sim/aquascape';
 import { coverPercent } from '../src/sim/habitat';
 import { addDecor } from '../src/sim/tank';

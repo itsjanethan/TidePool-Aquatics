@@ -14,6 +14,7 @@ import { getSpecies } from '../data/species';
 import { summarizeAquascape, type AquascapeSummary } from './aquascape';
 import { stockingRatio } from './compat';
 import { createFish, displayName, fishInTank, isMature, newId } from './fish';
+import { recordBirth } from './lineage';
 import { inherit, inheritedStrain, morphFromGenes } from './genetics';
 import { seasonOf } from './time';
 import { isEnclosure, isPaludarium, terraOf } from './terrarium';
@@ -149,6 +150,7 @@ export function birthFry(state: GameState, rng: Rng, mother: FishEntity, father:
     fry.health = 95;
     out.push(fry);
   }
+  if (n) recordBirth(state, mother, father, out);
   mother.offspringCount += n;
   father.offspringCount += n;
   state.stats.fishBred += n;

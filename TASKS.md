@@ -56,6 +56,8 @@ Other:
 
 ## Done
 
+- 2026-12-12. Added 3D observation and photography, twelve specialist goals, a journal, shows, staff training, equipment replenishment and four off-site projects. Physical phone testing and long-term project balance remain open.
+
 - 2026-10-04: Incoming livestock by destination tank: parcel tag in the shop, On order in the tank menu and tank view, outlook in ordering (now, on order, after delivery, stocking breakdown), destination picker with stocking after delivery, warnings that include placed orders, order cancellation, staff proposals aware of outstanding orders. Tests in `tests/incoming.test.ts`.
 - 2026-10-04: Aquascape items explain what they give, which score components they change, the score now and after (and once grown), caps, fish care and trade-offs, all from the real scoring; on-screen placement buttons for touch. Tests in `tests/scapepreview.test.ts`.
 - 2026-10-04: Rapid taps no longer zoom the page on mobile (touch-action plus touch guards on controls and the game area), no duplicate actions, rotation releases held buttons, menu opens during a tap-to-move walk. Tests in `tests/tapguard.test.ts`; emulated check `scripts/tap-zoom-check.mjs`. Real iPhone check still to do.

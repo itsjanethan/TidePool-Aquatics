@@ -34,6 +34,8 @@ import { stepDuration } from '../walkTiming';
 import { clampCentre, setLabelPos, setLabelTransform, shopZoom, view } from '../view';
 import { dirBetween, faceToward, planTapPath, type Tile } from '../tapPath';
 import { getPrefs } from '../../ui/displayPrefs';
+import { ShopLife, type Walker } from '../shopLife';
+import { guideTarget } from '../../game/guide';
 
 const DV: Record<Dir, [number, number]> = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
 
@@ -44,6 +46,22 @@ interface CustomerView {
 
 interface StaffView extends CustomerView {
   name: HTMLElement;
+}
+
+/** Room light to multiply over the scene: white by day, gold at dusk, deep blue at night. */
+function ambient(night: number, dusk: number): number {
+  const to = (day: number, gold: number, blue: number) => Math.round(day + (gold - day) * dusk * (1 - night) + (blue - day) * night);
+  return (to(255, 255, 112) << 16) | (to(255, 208, 124) << 8) | to(255, 160, 204);
+}
+
+/** The four tiles next to someone, each facing them. */
+function beside(t: Tile): Array<Tile & { face: Dir }> {
+  return [
+    { x: t.x, y: t.y + 1, face: 'up' },
+    { x: t.x - 1, y: t.y, face: 'right' },
+    { x: t.x + 1, y: t.y, face: 'left' },
+    { x: t.x, y: t.y - 1, face: 'down' },
+  ];
 }
 
 const FACINGS: Dir[] = ['down', 'left', 'up', 'right'];
@@ -74,6 +92,11 @@ export class ShopScene extends Phaser.Scene {
   private path: Tile[] = [];
   private pathFace: Dir | null = null;
   private marker!: Phaser.GameObjects.Rectangle;
+  /** Use whatever is in front once a tap-to-walk path ends there. */
+  private useOnArrival = false;
+  private life!: ShopLife;
+  private offCustomer: (() => void) | null = null;
+  private guideIn = 0;
   /** Smoothed camera centre in world px (NaN until placed). */
   private camX = NaN;
   private camY = NaN;
@@ -115,10 +138,20 @@ export class ShopScene extends Phaser.Scene {
         }
       }
     }
+    this.life = new ShopLife(this, this.layout, (id) => controller.state.tanks[id]);
+    this.offCustomer = c.sim!.events.on('customer', (e) => {
+      const cu = e.customer;
+      if (customerFloor(cu) !== this.layout.id || !this.scene.isActive()) return;
+      const x = cu.x * TILE + 8;
+      const y = cu.y * TILE - 4;
+      if (e.type === 'lost') this.life.emote('cross', x, y);
+      else if (e.type === 'sold') this.life.emote('coin', x, y, Math.min(4, 1 + Math.floor(e.total / 15)));
+      else if (e.type === 'left' && e.happy && cu.satisfaction > 78) this.life.emote('heart', x, y);
+    });
     this.facing = s.player.facing;
     this.player = this.add.sprite(0, 0, 'player', `${this.facing}0`).setOrigin(0.5, 1);
     this.placePlayer(s.player.x, s.player.y);
-    this.night = this.add.rectangle(0, 0, this.layout.width * TILE, this.layout.height * TILE, 0x0a1430, 0).setOrigin(0, 0).setDepth(9000);
+    this.night = this.add.rectangle(0, 0, this.layout.width * TILE, this.layout.height * TILE, 0xffffff, 1).setOrigin(0, 0).setDepth(9000).setBlendMode(Phaser.BlendModes.MULTIPLY);
     this.marker = this.add.rectangle(0, 0, TILE - 2, TILE - 2).setStrokeStyle(1, 0xffd45a, 0.9).setDepth(8999).setVisible(false);
     this.updateCamera(0, true);
     this.input.on(Phaser.Input.Events.POINTER_DOWN, (p: Phaser.Input.Pointer) => this.onTap(p));
@@ -126,6 +159,7 @@ export class ShopScene extends Phaser.Scene {
     c.ui.worldLayer.appendChild(this.queueLabel);
 
     c.worldInput = (a) => this.onAction(a);
+    c.walkToTill = () => this.goToTill();
     // Scene event emitters outlive a stop/start, so every listener added here
     // is removed on shutdown (otherwise they stack up each time the scene starts).
     const onWake = () => {
@@ -156,6 +190,9 @@ export class ShopScene extends Phaser.Scene {
     this.staffViews.clear();
     for (const t of this.tanks) t.destroy();
     this.tanks = [];
+    this.offCustomer?.();
+    this.offCustomer = null;
+    this.life?.destroy();
     this.queueLabel?.remove();
     controller.hud.setPrompt(null);
   }
@@ -192,6 +229,7 @@ export class ShopScene extends Phaser.Scene {
     const s = c.state;
     this.clock += dt;
     const canMove = !c.ui.isBlocking();
+    c.atTill = this.atTill();
 
     // Player movement (grid based, GBA style: tap to turn, hold to walk).
     if (this.move) {
@@ -225,7 +263,10 @@ export class ShopScene extends Phaser.Scene {
           const ny = Math.round(s.player.y) + dy;
           if (this.walkable(nx, ny)) {
             const run = c.input.runHeld();
-            if (run) noteRan();
+            if (run) {
+              noteRan();
+              this.life.puff(this.player.x, this.player.y - 1);
+            }
             if (next) this.path.shift();
             this.move = { fx: s.player.x, fy: s.player.y, tx: nx, ty: ny, t: 0, dur: stepDuration(run) };
           } else this.clearPath();
@@ -236,7 +277,13 @@ export class ShopScene extends Phaser.Scene {
           this.facing = this.pathFace;
           this.pathFace = null;
         }
-        if (!this.path.length) this.marker.setVisible(false);
+        if (!this.path.length) {
+          this.marker.setVisible(false);
+          if (this.useOnArrival) {
+            this.useOnArrival = false;
+            this.onAction('confirm');
+          }
+        }
       }
     }
     s.player.facing = this.facing;
@@ -252,7 +299,18 @@ export class ShopScene extends Phaser.Scene {
     // Night lighting.
     const h = minuteOfDay(s.minute) / 60;
     const dark = h < 7 || h >= 21 ? 0.5 : h < 8 ? 0.5 - (h - 7) * 0.5 : h >= 19 ? (h - 19) * 0.25 : 0;
-    this.night.setFillStyle(0x0a1430, dark);
+    // Evening turns the room gold, then blue; multiplied over the scene so colours survive.
+    const dusk = Math.max(0, 1 - Math.abs(h - 19) / 1.6) * 0.6;
+    this.night.setFillStyle(ambient(dark / 0.5, dusk), 1).setVisible(dark > 0 || dusk > 0);
+    const people: Walker[] = [{ sprite: this.player, walking: !!this.move, seed: 0 }];
+    for (const [id, v] of [...this.custViews, ...this.staffViews]) people.push({ sprite: v.sprite, walking: !v.sprite.frame.name.endsWith('0'), seed: id.length * 1.7 + (id.charCodeAt(id.length - 1) % 7) });
+    this.life.update(dt, dark, people, document.body.classList.contains('reduce-motion'), h);
+    this.guideIn -= dt;
+    if (this.guideIn <= 0) {
+      this.guideIn = 0.4;
+      const g = canMove ? guideTarget(s, this.layout) : null;
+      this.life.guide(g && { x: g.x * TILE, y: g.y * TILE });
+    }
 
     // Queue indicator (on the floor with the till).
     const q = queueCustomers(s).length;
@@ -410,6 +468,7 @@ export class ShopScene extends Phaser.Scene {
   }
 
   private clearPath(): void {
+    this.useOnArrival = false;
     if (!this.path.length && !this.pathFace) return;
     this.path = [];
     this.pathFace = null;
@@ -428,7 +487,7 @@ export class ShopScene extends Phaser.Scene {
     const worldW = this.layout.width * TILE;
     const worldH = this.layout.height * TILE;
     const touch = typeof document !== 'undefined' && document.body.classList.contains('has-touch');
-    const z = shopZoom(getPrefs().camera, worldW, worldH, cw, ch, view.k, touch ? 2.25 : 2);
+    const z = shopZoom(getPrefs().camera, worldW, worldH, cw, ch, view.k, touch ? 1.9 : 2);
     if (cam.zoom !== z) {
       cam.setZoom(z);
       snap = true;
@@ -456,29 +515,71 @@ export class ShopScene extends Phaser.Scene {
     setLabelTransform(css, (vw / 2 - cx) * css, (vh / 2 - cy) * css);
   }
 
-  /** Tap to move (touch and pen only): walk to the tapped tile, or tap what you face to use it. */
+  /** Walks behind the counter from wherever the player is on this floor, then serves. */
+  private goToTill(): void {
+    const s = controller.state;
+    const till = this.layout.till;
+    if (!till) {
+      controller.ui.toast('The till is on the ground floor.', 'info', 2500);
+      return;
+    }
+    const plan = planTapPath(this.grid, { x: Math.round(s.player.x), y: Math.round(s.player.y) }, till, [{ x: till.x, y: till.y, face: 'down' }]);
+    if (!plan) return;
+    this.path = plan.path;
+    this.pathFace = plan.face;
+    this.useOnArrival = true;
+    this.marker.setPosition(till.x * TILE + 8, till.y * TILE + 8).setVisible(true);
+  }
+
+  /** Tap or click to move: walk to the spot, or walk up to a tank, person, till or PC and use it. */
   private onTap(p: Phaser.Input.Pointer): void {
     const c = controller;
-    const ev = p.event as PointerEvent | undefined;
-    const kind = ev?.pointerType ?? (p.wasTouch ? 'touch' : 'mouse');
-    if (kind === 'mouse' || !getPrefs().tapToMove || !c.walking) return;
+    if (!getPrefs().tapToMove || !c.walking) return;
     const s = c.state;
-    const tile = { x: Math.floor(p.worldX / TILE), y: Math.floor(p.worldY / TILE) };
+    const who = this.personAt(p.worldX, p.worldY);
+    const tile = who ? { x: Math.round(who.x), y: Math.round(who.y) } : { x: Math.floor(p.worldX / TILE), y: Math.floor(p.worldY / TILE) };
     const here = { x: Math.round(s.player.x), y: Math.round(s.player.y) };
     const ft = this.facingTile();
-    const prop = propAt(this.layout, tile.x, tile.y);
-    const facingIt = (ft.x === tile.x && ft.y === tile.y) || (!!prop && propAt(this.layout, ft.x, ft.y) === prop);
+    // Things stand taller than their tile, so a tap on the glass above a tank's base still means that tank.
+    let prop = who ? undefined : propAt(this.layout, tile.x, tile.y);
+    if (!who && !prop) {
+      const below = propAt(this.layout, tile.x, tile.y + 1);
+      if (below?.kind === 'tank') prop = below;
+    }
+    // Serving happens from behind the counter.
+    const till = this.layout.till;
+    if (prop?.kind === 'counter' && till) prop = { ...prop, interact: [{ x: till.x, y: prop.y - 1 }] };
+    const facingIt = (ft.x === tile.x && ft.y === tile.y) || (!!prop && propAt(this.layout, ft.x, ft.y)?.id === prop.id);
     if (!this.move && !this.path.length && facingIt) {
       this.onAction('confirm');
       return;
     }
-    const approach = prop?.interact?.map((t) => ({ ...t, face: faceToward(t, prop.x, prop.y, prop.w, prop.h) }));
+    const usable = !!who || (!!prop && !!prop.interact?.length);
+    const goal = prop;
+    const approach = who ? beside(tile) : goal?.interact?.map((t) => ({ ...t, face: faceToward(t, goal.x, goal.y, goal.w, goal.h) }));
     const plan = planTapPath(this.grid, here, tile, approach);
     if (!plan) return;
     this.path = plan.path;
     this.pathFace = plan.face;
+    this.useOnArrival = usable;
     const end = plan.path[plan.path.length - 1] ?? here;
     this.marker.setPosition(end.x * TILE + 8, end.y * TILE + 8).setVisible(plan.path.length > 0);
+  }
+
+  /** The customer or staff member under a tap, if any. */
+  private personAt(wx: number, wy: number): { x: number; y: number } | null {
+    const s = controller.state;
+    const people = [...s.customers.filter((cu) => customerFloor(cu) === this.layout.id), ...s.staff.filter((m) => m.floor === this.layout.id && this.staffViews.has(m.id))];
+    let best: { x: number; y: number } | null = null;
+    let near = 11;
+    for (const q of people) {
+      const d = Math.hypot(q.x * TILE + 8 - wx, q.y * TILE + 5 - wy);
+      if (d < near) {
+        near = d;
+        best = q;
+      }
+    }
+    return best;
   }
 
   /** What the touch A button means here, and whether F feeds something. */

@@ -7,6 +7,7 @@
  * food that has settled. Movement speed and habits come from the species'
  * behaviour data.
  */
+import { critterSquash } from './gait';
 import Phaser from 'phaser';
 import { clamp, lerp } from '../core/math';
 import { visualRng as rng } from '../core/rng';
@@ -16,6 +17,7 @@ import { getMorph } from '../sim/fish';
 import type { FishEntity } from '../sim/types';
 import { CRITTER_FRAMES, critterColours, paintCritterSheet, type CritterKind } from './art/critterArt';
 import type { Pellet, TankWorld } from './fishBehaviour';
+import {liveTexture,touchFishTexture} from './art/fishArt';
 import { useTexture } from './textureCache';
 
 export interface CritterWorld extends TankWorld {
@@ -111,10 +113,18 @@ export class CritterAgent {
   private refreshTexture(world: CritterWorld): void {
     // Drawn a little larger than true scale (like fish) so they read on screen.
     const k = { snail: 1.15, crab: 1.45, shrimp: 1.35, frog: 1.15, gecko: 0.85, spider: 1.0 }[this.kind];
-    const tex = critterTexture(this.scene, this.fish, this.kind, this.fish.sizeCm * world.pxPerCm * k, world.detail ?? 1);
+    const length = this.fish.sizeCm*world.pxPerCm*k;
+    const photo=liveTexture(this.scene,this.fish,length,true);
+    if(photo===null){
+       this.texT=0;
+       if(this.texKey)return;
+    }
+    const tex=photo?{key:photo.key,w:photo.width,h:photo.height,detail:photo.detail}:critterTexture(this.scene,this.fish,this.kind,length,world.detail??1);
+    if(photo)touchFishTexture(photo.key);
     if (tex.key !== this.texKey) {
       this.texKey = tex.key;
-      this.sprite.setTexture(tex.key, '0');
+      this.sprite.setTexture(tex.key, '0').setOrigin(0.5,photo?0.88:1);
+      if(this.sprite.input)this.sprite.input.hitArea.setTo(0,0,tex.w*tex.detail,tex.h*tex.detail);
       this.len = tex.w;
       this.height = tex.h;
       this.det = tex.detail;
@@ -208,6 +218,9 @@ export class CritterAgent {
     this.ty = pt.y;
     this.modeT = rng.range(6, 16) / (0.4 + b.restlessness);
   }
+
+  /** Rotation from where it is standing, before the walk's own rocking. */
+  private lean = 0;
 
   update(dt: number, world: CritterWorld, _time: number): void {
     const f = this.fish;
@@ -319,12 +332,14 @@ export class CritterAgent {
     const glass = this.onGlass && this.mode === 'climb';
     const zT = glass ? 0 : this.z;
     const depthScale = 0.8 + 0.2 * zT;
-    this.sprite.scaleX = (this.heading * depthScale) / this.det;
-    this.sprite.scaleY = depthScale / this.det;
+    const q = critterSquash({ kind: this.kind, moving, leap: this.leap?.p ?? null, crouch: this.crouch, time: _time, seed: this.z * 40 });
+    this.sprite.scaleX = (this.heading * depthScale * q.x) / this.det;
+    this.sprite.scaleY = (depthScale * q.y) / this.det;
     // Snails on the glass turn to face the way they glide (up or down).
     const climbing = glass && Math.abs(this.ty - this.y) > 4 * S;
     const rot = climbing ? (this.ty < this.y ? -Math.PI / 2 : Math.PI / 2) * this.heading * 0.9 : 0;
-    this.sprite.rotation = lerp(this.sprite.rotation, rot, Math.min(1, dt * 3));
+    this.lean = lerp(this.lean, rot, Math.min(1, dt * 3));
+    this.sprite.rotation = this.lean + q.roll;
     const light = world.lightAt(this.x, this.y - this.height * 0.5);
     const k = clamp(0.5 + 0.5 * light - 0.14 * (1 - zT) - (world.lightsOn ? 0 : 0.2), 0.25, 1.05);
     const c = Math.round(255 * k);

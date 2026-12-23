@@ -7,14 +7,40 @@
     <meta name="description" content="Tidepool Aquatics: build a tiny fish shop into a thriving aquarium centre." />
     <title>Tidepool Aquatics</title>
     <link rel="icon" href="icon.svg" type="image/svg+xml" />
+    <style>
+      #opening {
+        position:fixed; inset:0; z-index:9999; background:radial-gradient(ellipse at 50% 0%,#154863,#12172f 78%);
+        display:grid; place-items:center; text-align:center; padding:24px; overflow:auto;
+        color:#f4f1e6; font:16px/1.45 system-ui,sans-serif;
+      }
+      #opening section { max-width:24rem }
+      #opening h1 { font:700 clamp(1.6rem,7vw,2.4rem)/1.2 system-ui,sans-serif; margin:12px 0 }
+      #opening p { color:#d0ebff; margin:0.6em 0 1em }
+      #opening a { display:inline-block; padding:12px 16px; font-weight:bold; color:#ffdd6e }
+      #opening .retry { background:#ffdb67; color:#12172f; border-radius:8px; text-decoration:none }
+      #opening .hint { animation: reveal 0s 12s both }
+      @keyframes reveal { from { visibility:hidden } to { visibility:visible } }
+    </style>
   </head>
   <body>
+    <div id="opening" role="status">
+      <section>
+        <img src="./icon.svg" alt="" width="84" height="84">
+        <h1>Tidepool Aquatics</h1>
+        <p>Loading your aquarium…</p>
+        <noscript>Open the game link in Safari or another browser with JavaScript enabled.</noscript>
+        <div class="hint">
+          <p>Still waiting? Open the game link in Safari or try simpler graphics.</p>
+          <a href="?" class="retry">Try again</a>
+          <a href="?graphics=canvas">Simpler graphics</a>
+        </div>
+      </section>
+    </div>
     <div id="app">
       <div id="stage">
         <div id="game"></div>
         <div id="ui"></div>
       </div>
-      <noscript>Tidepool Aquatics needs JavaScript to run.</noscript>
     </div>
     <script type="module" src="/src/main.ts"></script>
   </body>
