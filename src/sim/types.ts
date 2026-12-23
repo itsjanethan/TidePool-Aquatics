@@ -118,6 +118,8 @@ export interface DecorItem {
   health: number; // plants 0..1
   /** Plants and corals: growth size (1 = mature). Hardscape: always 1. */
   size: number;
+  /** Which of its kind's shapes it has (see decorLook.ts). Looks only. */
+  look?: number;
   /** Corals: 0..1 bleaching (loss of colour from heat or too much light). */
   bleach?: number;
 }

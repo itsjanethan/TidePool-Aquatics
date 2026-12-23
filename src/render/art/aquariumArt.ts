@@ -5,6 +5,9 @@ import { load } from '../observe/plates';
 import flora from '../observe/textures/flora.webp';
 import scape from '../observe/textures/scape.webp';
 import reef from '../observe/textures/reefDecor.webp';
+import flora2 from '../observe/textures/flora2.webp';
+import scape2 from '../observe/textures/scape2.webp';
+import floaters from '../tank/art/floaters.webp';
 import water from '../observe/textures/water.webp';
 import beds from '../observe/textures/beds.webp';
 
@@ -18,7 +21,6 @@ export const cutouts: Record<string,Cut>={
   cryptocoryne:[flora,837,426,417,399],
   java_moss:[flora,0,866,414,350],
   anubias:[flora,422,842,413,373],
-  frogbit:[flora,838,840,416,411],
   river_stone:[scape,4,96,410,270],
   slate_stack:[scape,420,85,407,268],
   limestone:[scape,836,26,418,378],
@@ -42,50 +44,115 @@ export const cutouts: Record<string,Cut>={
   cork_hide:[reef,945,663,309,234],
   slate_hide:[reef,0,1000,310,183],
   climb_branch:[reef,355,936,240,318],
-  leaf_litter:[reef,630,947,305,275],
-  red_root:[reef,944,940,310,314]
+  leaf_litter:[reef,630,947,305,275]
 };
+
+/** The conditions a picture has to look right in: moss does not grow in the sea or the desert. */
+export type Setting='fresh'|'marine'|'humid'|'dry';
+interface Alternative {cut:Cut;in?:Setting[]}
+const MOSSY:Setting[]=['fresh','humid'];
+/** Further shapes for a kind, after its first one in `cutouts`. */
+export const alternatives: Record<string,Alternative[]>={
+  vallisneria:[{cut:[flora2,20,33,378,351]}],
+  hornwort:[{cut:[flora2,435,31,383,355]}],
+  rotala:[{cut:[flora2,857,25,376,366]}],
+  java_fern:[{cut:[flora2,14,447,390,359]}],
+  amazon_sword:[{cut:[flora2,432,433,388,386]}],
+  cryptocoryne:[{cut:[flora2,850,466,390,322]}],
+  java_moss:[{cut:[flora2,18,904,382,285]}],
+  anubias:[{cut:[flora2,432,910,388,270]}],
+  mopani:[{cut:[scape2,14,32,389,354],in:MOSSY}],
+  spider_wood:[{cut:[scape2,433,35,388,346],in:MOSSY}],
+  river_stone:[{cut:[scape2,852,69,388,277],in:MOSSY}],
+  slate_stack:[{cut:[scape2,14,479,388,295],in:MOSSY}],
+  limestone:[{cut:[scape2,433,499,388,254]}],
+  live_rock:[{cut:[scape2,867,442,356,370]},{cut:[scape2,15,925,387,239]}],
+  cork_hide:[{cut:[scape2,434,898,387,295]}],
+  climb_branch:[{cut:[scape2,850,867,390,355],in:['humid']}]
+};
+/** Floating plants: a wide mat and a small clump of each. */
+export const floaterCuts={
+  frogbit:[floaters,89,434,207,252],
+  duckweed:[floaters,494,447,164,98],
+  redroot:[floaters,858,437,205,243],
+  frogbit_mat:[floaters,12,50,359,269],
+  duckweed_mat:[floaters,398,54,358,106],
+  redroot_mat:[floaters,780,52,360,279]
+} satisfies Record<string,Cut>;
+export type FloaterArt=keyof typeof floaterCuts;
+
+function shapes(id:string,setting:Setting):Cut[]{
+  const first=cutouts[id];
+  if(!first)return [];
+  return [first,...(alternatives[id]??[]).filter(a=>!a.in||a.in.includes(setting)).map(a=>a.cut)];
+}
+/** How many shapes a kind comes in, in this sort of tank. */
+export const lookCount=(id:string,setting:Setting)=>shapes(id,setting).length;
+function shapeOf(id:string,look:number,setting:Setting):[Cut,number]|null{
+  const all=shapes(id,setting);
+  if(!all.length)return null;
+  const n=((look%all.length)+all.length)%all.length;
+  // A sheet that failed to load leaves the first shape in use.
+  return atlas.has(all[n][0])?[all[n],n]:[all[0],0];
+}
 const atlas=new Map<string,HTMLImageElement>();
 export async function prepareAquarium(){
-  await Promise.all([flora,scape,water,beds,reef].map(async url=>{
+  await Promise.all([flora,scape,water,beds,reef,flora2,scape2,floaters].map(async url=>{
     try{atlas.set(url,await load(url))}catch{ /* The procedural painter remains available if an image is missing. */ }
   }));
 }
 
-export function aquascapeScale(id:string,scale:number,size=1){
+/** How a shape's proportions differ from its kind's first picture, keeping its area the same. */
+function proportion(id:string,look:number,setting:Setting){
+  const shape=shapeOf(id,look,setting), first=cutouts[id];
+  if(!shape||!first)return 1;
+  const [,,,w,h]=shape[0];
+  return Math.sqrt((w/h)/(first[3]/first[4]));
+}
+
+export function aquascapeScale(id:string,scale:number,size=1,look=0,setting:Setting='fresh'){
   const def=getDecor(id);
   const plant=def.kind==='plant', coral=def.kind==='coral';
   const growth=plant?0.3+0.7*Math.min(1.82,size):coral?Math.min(size,2):1;
   const spread=plant?1.88*Math.sqrt(growth):coral?1.22*growth:def.kind==='wood'?1.47:1.18;
   const height=plant?1.48*growth:coral?1.25*growth:def.kind==='wood'?1.41:1.15;
-  return {w:def.width*scale*spread,h:def.height*scale*height};
+  const k=look?proportion(id,look,setting):1;
+  return {w:def.width*scale*spread*k,h:def.height*scale*height/k};
 }
 
 // Each canvas is made once, tightly cropped to avoid texture bleed when
 // filtering at phone scale. The same frames are used for placement and play.
-export function decorTexture(scene:Phaser.Scene,id:string){
-  const key='botany:'+id;
+export function decorTexture(scene:Phaser.Scene,id:string,look=0,setting:Setting='fresh'){
+  const shape=shapeOf(id,look,setting);
+  if(!shape)return;
+  const [cut,n]=shape;
+  return cutTexture(scene,'botany:'+id+(n?':'+n:''),cut,cut[0]===flora||cut[0]===flora2?'plant':'solid');
+}
+
+export const floaterTexture=(scene:Phaser.Scene,art:FloaterArt)=>cutTexture(scene,'floater:'+art,floaterCuts[art] as Cut,'plain');
+
+function cutTexture(scene:Phaser.Scene,key:string,[url,x,y,w,h]:Cut,finish:'plant'|'solid'|'plain'){
   if(scene.textures.exists(key))return key;
-  const cut=cutouts[id]; if(!cut)return;
-  const [url,x,y,w,h]=cut;
   const im=atlas.get(url); if(!im)return;
   const tex=scene.textures.createCanvas(key,w,h)!;
   const c=tex.getContext();
   c.drawImage(im,x,y,w,h,0,0,w,h);
-  const pix=c.getImageData(0,0,w,h),d=pix.data;
-  // Attenuate undergrowth in shade and dissolve the stem bases into gravel.
-  const plant=url===flora && id!=='frogbit';
-  for(let j=0;j<h;j++){
-    const v=j/h;
-    for(let i=0;i<w;i++){
-      const k=4*(i+j*w);
-      if(d[k+3]<26){d[k+3]=0;continue}
-      const val=plant?1.03-0.4*v**2:1.01-0.27*v**3;
-      d[k]*=val*0.94; d[k+1]*=val; d[k+2]=d[k+2]*val+4;
-      if(plant)d[k+3]*=clamp((1-v)*16+0.16*Math.sin(i*2.65),0,1);
+  if(finish!=='plain'){
+    // Attenuate undergrowth in shade and dissolve the stem bases into gravel.
+    const pix=c.getImageData(0,0,w,h),d=pix.data;
+    const plant=finish==='plant';
+    for(let j=0;j<h;j++){
+      const v=j/h;
+      for(let i=0;i<w;i++){
+        const k=4*(i+j*w);
+        if(d[k+3]<26){d[k+3]=0;continue}
+        const val=plant?1.03-0.4*v**2:1.01-0.27*v**3;
+        d[k]*=val*0.94; d[k+1]*=val; d[k+2]=d[k+2]*val+4;
+        if(plant)d[k+3]*=clamp((1-v)*16+0.16*Math.sin(i*2.65),0,1);
+      }
     }
+    c.putImageData(pix,0,0);
   }
-  c.putImageData(pix,0,0);
   tex.refresh();tex.setFilter(0);
   return key;
 }

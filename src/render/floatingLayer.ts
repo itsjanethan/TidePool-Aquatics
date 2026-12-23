@@ -25,11 +25,15 @@ interface Floater {
   shade: number;
 }
 
-/** Size on screen, gap between plants and where the leaves sit in the picture. */
-const PHOTO: Record<string, { size: [number, number]; gap: number; line: number }> = {
-  frogbit: { size: [30, 42], gap: 15, line: 0.17 },
-  redroot: { size: [22, 31], gap: 12, line: 0.2 },
-  duckweed: { size: [9, 13], gap: 3.6, line: 0.15 },
+type FloaterKind = 'frogbit' | 'redroot' | 'duckweed';
+/**
+ * Size on screen, gap between clumps and where the waterline crosses the picture;
+ * then the same for a knitted mat, and how long a stretch has to be to grow one.
+ */
+const PHOTO: Record<FloaterKind, { size: [number, number]; gap: number; line: number; mat: number; matLine: number }> = {
+  frogbit: { size: [40, 56], gap: 21, line: 0.17, mat: 60, matLine: 0.17 },
+  redroot: { size: [32, 44], gap: 17, line: 0.17, mat: 60, matLine: 0.17 },
+  duckweed: { size: [17, 26], gap: 9, line: 0.42, mat: 40, matLine: 0.42 },
 };
 
 const COL_PX = 3; // logical pixels per surface column
@@ -57,7 +61,7 @@ export class FloatingLayer {
   private mat: Phaser.GameObjects.Graphics;
   private roots: Phaser.GameObjects.Graphics;
   private shade: Phaser.GameObjects.Graphics;
-  private photos: ((art: string) => string | null) | null = null;
+  private photos: ((art: FloaterKind | `${FloaterKind}_mat`) => string | null) | null = null;
   private floaters: Floater[] = [];
 
   constructor(private scene: Phaser.Scene, private left: number, right: number, private surface: number, private res: number, seed: number) {
@@ -92,8 +96,8 @@ export class FloatingLayer {
     return true;
   }
 
-  /** Switches to photographic plants. `texture` maps a plant's art (or 'raft') to a texture key. */
-  usePhotos(texture: (art: string) => string | null): void {
+  /** Switches to photographic plants. `texture` maps a plant's art, or its mat, to a texture key. */
+  usePhotos(texture: (art: FloaterKind | `${FloaterKind}_mat`) => string | null): void {
     this.photos = texture;
     this.key = '';
     for (const g of [this.mat, this.roots, this.shade]) g.clear();
@@ -112,7 +116,7 @@ export class FloatingLayer {
       while (e < this.cols && this.owners[e] === id) e++;
       if (id) {
         const def = getFloating(id);
-        const kind = def.art === 'duckweed' ? 'duckweed' : def.art === 'redroot' ? 'redroot' : 'frogbit';
+        const kind: FloaterKind = def.art === 'duckweed' ? 'duckweed' : def.art === 'redroot' ? 'redroot' : 'frogbit';
         const p = PHOTO[kind];
         const key = this.photos!(kind);
         const x0 = this.left + c * step;
@@ -120,22 +124,27 @@ export class FloatingLayer {
         if (key) {
           const rows = kind === 'duckweed' ? (this.density > 0.55 ? 3 : 2) : 2;
           for (let row = 0; row < rows; row++) {
+            // The front row sits on top of the waterline, so its leaves stay bright against the dark air gap.
             for (let x = x0 + h2(c + row, 5) * p.gap * R * 0.6; x < x0 + width; x += p.gap * R * (0.8 + h2(Math.round(x), row) * 0.5)) {
               const u = h2(Math.round(x * 7), 41 + row);
               const size = (p.size[0] + (p.size[1] - p.size[0]) * u) * R * (row === 0 ? 0.86 : 1);
               const front = row > 0;
-              const img = this.scene.add.image(x, 0, key).setOrigin(0.5, p.line).setFlipX(u > 0.5).setDepth(front ? 24 + row * 0.1 : 9);
-              img.setDisplaySize(size, size * (img.height / img.width) * (0.85 + 0.4 * h2(Math.round(x), 77)));
+              const img = this.scene.add.image(x, 0, key).setOrigin(0.5, p.line).setFlipX(u > 0.5).setDepth(front ? 28.05 + row * 0.01 : 9);
+              img.setDisplaySize(size, size * (img.height / img.width) * (0.68 + 0.36 * h2(Math.round(x), 77)));
               this.floaters.push({ img, x, phase: u * 6, id, col: Math.min(this.cols - 1, Math.floor((x - this.left) / step)), shade: front ? 1 : 0.68 });
             }
           }
-          // A long stretch of frogbit knits together into one raft with deep roots behind the fish.
-          const raft = kind === 'frogbit' && width > 90 * R ? this.photos!('raft') : null;
-          if (raft) {
-            const img = this.scene.add.image(x0 + width / 2, 0, raft).setOrigin(0.5, 0.07).setDepth(8.9);
-            const w = Math.min(width * 1.05, 250 * R);
-            img.setDisplaySize(w, w * (img.height / img.width));
-            this.floaters.push({ img, x: x0 + width / 2, phase: 1, id, col: c, shade: 0.74 });
+          // A long stretch knits together into mats, with their deeper roots behind the fish.
+          const mat = width > p.mat * R ? this.photos!(`${kind}_mat`) : null;
+          if (mat) {
+            const n = Math.max(1, Math.round(width / (110 * R)));
+            for (let i = 0; i < n; i++) {
+              const x = x0 + (width * (i + 0.5)) / n;
+              const img = this.scene.add.image(x, 0, mat).setOrigin(0.5, p.matLine).setFlipX(i % 2 === 1).setDepth(8.9);
+              const w = (width / n) * 1.12;
+              img.setDisplaySize(w, w * (img.height / img.width) * 0.9);
+              this.floaters.push({ img, x, phase: 1 + i * 1.7, id, col: Math.min(this.cols - 1, c + Math.floor(((i + 0.5) * (e - c)) / n)), shade: 0.72 });
+            }
           }
         }
       }

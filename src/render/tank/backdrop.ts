@@ -3,6 +3,9 @@ import Phaser from 'phaser';
 import { landWallPixel, paintLandWall } from '../art/enclosureArt';
 import { RES } from '../res';
 
+/** Photographic walls with no painting of their own borrow the nearest one until they load. */
+const PAINTED_AS: Record<string, string> = { moss_wall: 'jungle_wall', sandstone_wall: 'desert_wall' };
+
 export function ensureBackground(s: Phaser.Scene, id: string, W: number, height: number): string {
   const key = `tankbg4:${id}:${height}`;
   if (s.textures.exists(key)) return key;
@@ -20,7 +23,7 @@ export function ensureBackground(s: Phaser.Scene, id: string, W: number, height:
     blue: ['#3f8ccc', '#0f2e5e'],
     rocky: ['#3e5a60', '#141f24'],
   };
-  const wall = paintLandWall(id, W, waterH, RES);
+  const wall = paintLandWall(PAINTED_AS[id] ?? id, W, waterH, RES);
   if (wall) {
     ctx.putImageData(new ImageData(wall, W, waterH), 0, 0);
     tex.refresh();

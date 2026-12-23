@@ -233,8 +233,10 @@ export const BACKGROUNDS: BackgroundDef[] = [
   { id: 'blue', name: 'Blue Gradient', cost: 4, beauty: 0.25 },
   { id: 'rocky', name: 'Rock Wall Print', cost: 8, beauty: 0.4 },
   { id: 'cork_wall', name: 'Cork Bark Back Wall', cost: 18, beauty: 0.5, land: true },
-  { id: 'desert_wall', name: 'Sandstone Back Wall', cost: 16, beauty: 0.45, land: true },
-  { id: 'jungle_wall', name: 'Living Moss Wall', cost: 24, beauty: 0.6, land: true },
+  { id: 'desert_wall', name: 'Desert Canyon Back Wall', cost: 16, beauty: 0.45, land: true },
+  { id: 'sandstone_wall', name: 'Layered Sandstone Wall', cost: 16, beauty: 0.45, land: true },
+  { id: 'jungle_wall', name: 'Rainforest Back Wall', cost: 24, beauty: 0.6, land: true },
+  { id: 'moss_wall', name: 'Living Moss Wall', cost: 24, beauty: 0.6, land: true },
 ];
 
 export interface DryGoodDef {

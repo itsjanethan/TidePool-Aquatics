@@ -19,6 +19,7 @@ import { effectiveTemp, feedEnclosure, habitatRefusal, isEnclosure, isLandOnly, 
 import { appetite, eat, fishInTank, fishValue, killFish, newId, tickFish, type FishEnv } from './fish';
 import { AMMONIA_PER_FOOD_EATEN, freshWater, liveRockWeight, tickWater, waterChange } from './water';
 import type { FishEntity, GameState, TankState } from './types';
+import { nextLook } from './decorLook';
 
 export interface TankTickContext {
   ambient: number;
@@ -398,7 +399,7 @@ export function addDecor(state: GameState, tank: TankState, defId: string, x: nu
   if (why) return fail(why);
   if (!spend(state, def.cost, `${def.name} for ${tank.name}`)) return fail('Not enough money.');
   // New plants arrive as young nursery plants and corals as small colonies; both grow into the tank.
-  tank.decor.push({ uid: newId(state, 'd'), defId, x: clamp01(x), layer, flip: x > 0.5, health: 1, size: def.kind === 'plant' ? 0.6 : def.kind === 'coral' ? NEW_CORAL_SIZE : 1 });
+  tank.decor.push({ uid: newId(state, 'd'), defId, x: clamp01(x), layer, flip: x > 0.5, health: 1, size: def.kind === 'plant' ? 0.6 : def.kind === 'coral' ? NEW_CORAL_SIZE : 1, look: nextLook(tank.decor, defId) });
   for (const f of fishInTank(state, tank.id)) f.shock = Math.min(60, f.shock + 3);
   return ok(`Placed ${def.name}.`, 5);
 }

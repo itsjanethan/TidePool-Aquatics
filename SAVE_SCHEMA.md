@@ -86,7 +86,7 @@ Customers are not saved (they leave on load), but carry `floor`, `pending` (stai
 
 `floating?` maps floating-plant id to surface coverage (0..1, total at most 1). `storage.floating?` maps floating-plant id to stored portions. Both optional within v2.
 
-`decor[].size` is plant and coral growth (1 = normal, up to the item's `maxSize`; hardscape stays 1). `decor[].bleach?` (0..1, corals only).
+`decor[].size` is plant and coral growth (1 = normal, up to the item's `maxSize`; hardscape stays 1). `decor[].look?` (0.8.1) is a counter picking which of its kind's shapes the item has; the renderer takes it modulo the pictures it has, and loading an older save numbers the items (`sim/decorLook.ts`). `decor[].bleach?` (0..1, corals only).
 
 Reef additions (2026-10-04, optional, no version bump): `water.alk?` (dKH), `water.calcium?`, `water.magnesium?` (ppm; absent means natural seawater 8 / 420 / 1300), and `reef?: {light, wavemaker, doser?, alkDayStart?, alkSwing?, day?, doserAcc?}` on marine tanks (absent means the standard light and no wavemaker). Coral frags are `storage.plants` entries whose `defId` is a coral. Old saves load unchanged.
 

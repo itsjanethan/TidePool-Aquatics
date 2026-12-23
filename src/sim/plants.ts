@@ -11,6 +11,7 @@ import { earn } from './economy';
 import { fishInTank, newId } from './fish';
 import type { ActionResult } from './tank';
 import type { DecorItem, GameState, PottedPlant, TankState } from './types';
+import { nextLook } from './decorLook';
 
 export type CuttingSize = 'small' | 'medium' | 'large';
 export const CUTTING_AMOUNT: Record<CuttingSize, number> = { small: 0.2, medium: 0.35, large: 0.55 };
@@ -115,7 +116,7 @@ export function removeToStorage(state: GameState, tank: TankState, uid: string):
 }
 
 function placeItem(state: GameState, tank: TankState, item: Omit<DecorItem, 'uid'>): DecorItem {
-  const d: DecorItem = { uid: newId(state, 'd'), ...item };
+  const d: DecorItem = { uid: newId(state, 'd'), ...item, look: nextLook(tank.decor, item.defId) };
   tank.decor.push(d);
   for (const f of fishInTank(state, tank.id)) f.shock = Math.min(60, f.shock + 3);
   return d;

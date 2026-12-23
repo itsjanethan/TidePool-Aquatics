@@ -11,7 +11,7 @@
  * background) and `setGhost` (a decor item or plant before it is placed).
  */
 import Phaser from 'phaser';
-import { aquascapeScale, contactTexture, decorTexture, glowTexture, landBedTexture, soilFace, prepareAquarium, waterTexture } from './art/aquariumArt';
+import { aquascapeScale, contactTexture, decorTexture, floaterTexture, glowTexture, lookCount, type Setting, landBedTexture, soilFace, prepareAquarium, waterTexture } from './art/aquariumArt';
 import { clamp } from '../core/math';
 import { visualRng as vr } from '../core/rng';
 import { getDecor, getFilter, getSubstrate } from '../data/catalog';
@@ -46,7 +46,7 @@ import { ensureBank, ensureCondensation, ensureLampCone, ensureMould } from './a
 import { stripsAvailable } from './strip';
 import { ensureBackground } from './tank/backdrop';
 import { ensureGlassOverlays } from './tank/glassOverlays';
-import { addKit, ensureHood, KIT_SIZE } from './tank/kit';
+import { addKit, ensureHood, kitSize, prepareKit } from './tank/kit';
 import { PlantStrip } from './tank/plantStrip';
 import { lushness, prepareScenery, Scenery, sceneryTexture, WALLS } from './tank/scenery';
 import { ensureSharedTextures } from './tank/sharedTextures';
@@ -67,6 +67,7 @@ export interface GhostSpec {
   x: number;
   layer: 0 | 1 | 2;
   size: number;
+  look?: number;
 }
 
 interface DecorView {
@@ -325,11 +326,20 @@ export class TankRenderer {
       this.applyLook();
       this.rebuildDecor();
       if(this.ghost){this.ghostKey='';this.setGhost(this.ghost);}
-      this.floating.usePhotos((art) => (art === 'raft' ? sceneryTexture(this.scene, 'raft') : decorTexture(this.scene, art === 'redroot' ? 'red_root' : 'frogbit')) ?? null);
+      this.floating.usePhotos((art) => floaterTexture(this.scene, art) ?? null);
     });
     void prepareScenery(scene).then(() => {
       if (this.retired || !this.scene.sys.isActive() || this.encl) return;
-      this.scenery = new Scenery(this.scene, { left: VIEW.left, right: VIEW.right, surface: VIEW.surface, floor: VIEW.floor, bottom: VIEW.subBottom }, hashUid(this.tankId), this.tank.waterType === 'marine');
+      this.scenery = new Scenery(this.scene, { left: VIEW.left, right: VIEW.right, surface: VIEW.surface, floor: VIEW.floor, bottom: VIEW.subBottom }, hashUid(this.tankId), this.tank.waterType === 'marine', this.tank.substrateId !== 'bare');
+    });
+    void prepareKit().then((ready) => {
+      if (!ready || this.retired || !this.scene.sys.isActive()) return;
+      this.equipKey = '';
+      this.rebuildEquipment();
+      // The water dish is redrawn by updateEnclosure.
+      this.bowl?.destroy();
+      this.bowl = null;
+      this.dishKey = '';
     });
     if (encl) this.loadWall();
   }
@@ -478,7 +488,7 @@ export class TankRenderer {
   private rebuildEquipment(): void {
     const t = this.tank;
     const tr = this.encl ? terraOf(t) : null;
-    const key = `${t.filterId}|${t.heaterId}|${t.airStone}|${t.reef?.wavemaker ?? 0}|${t.reef?.light ?? ''}|${tr ? `${tr.mister}|${tr.heatLamp !== null}|${tr.uvb}|${tr.vent}` : ''}`;
+    const key = `${t.filterId}|${t.heaterId}|${t.airStone}|${t.skimmer}|${t.reef?.wavemaker ?? 0}|${t.reef?.light ?? ''}|${tr ? `${tr.mister}|${tr.heatLamp !== null}|${tr.uvb}|${tr.vent}` : ''}`;
     if (key === this.equipKey) return;
     this.equipKey = key;
     this.equipment?.destroy();
@@ -497,15 +507,19 @@ export class TankRenderer {
     this.placeKit(t, filter.id);
   }
 
+  private addKitImage(image: Phaser.GameObjects.Image | null): void {
+    if (image) this.kitImages.push(image);
+  }
+
   /** Stands the tank's equipment against the back glass, a little dimmed by the water in front of it. */
   private placeKit(t: TankState, filterId: string): void {
     const s = this.scene;
     const R = RES;
     const tint = t.waterType === 'marine' ? 0x9db4cc : 0xa6bcba;
-    const add = (...a: Parameters<typeof addKit> extends [unknown, ...infer Rest] ? Rest : never) => this.kitImages.push(addKit(s, ...a));
+    const add = (...a: Parameters<typeof addKit> extends [unknown, ...infer Rest] ? Rest : never) => this.addKitImage(addKit(s, ...a));
     if (filterId === 'sponge') {
       const x = VIEW.right - 30 * R;
-      const top = this.baseYAt(0, x) - KIT_SIZE.sponge[1] + 4;
+      const top = this.baseYAt(0, x) - kitSize('sponge')[1] + 4;
       this.equipment!.fillStyle(0xb8c8cc, 0.35).fillRect(x - R, VIEW.surface - 4 * R, 2 * R, top - VIEW.surface + 8 * R);
       add('sponge', x, top, 3, { tint });
     } else if (filterId === 'hang_on') {
@@ -513,14 +527,19 @@ export class TankRenderer {
       add('intake', VIEW.right - 20 * R, VIEW.surface - 5 * R, 3, { tint, height: 200 });
     } else {
       add('intake', VIEW.right - 20 * R, VIEW.surface - 9 * R, 3, { tint });
+      // The canister's return: a glass lily pipe over the rim. A reef's returns are hidden in its rockwork.
+      if (t.waterType !== 'marine') add('lily', VIEW.left + 48 * R, VIEW.surface - 15 * R, 3, { tint });
     }
+    if (t.waterType === 'marine' && t.skimmer) add('skimmer', VIEW.right - 58 * R, VIEW.surface - 13 * R, 3, { tint });
     const wm = reefState(t).wavemaker ?? 0;
     if (t.waterType === 'marine' && wm > 0) add('wavemaker', VIEW.left + 60 * R, VIEW.surface + 40 * R, 3, { tint });
     if (t.waterType === 'marine' && reefLight(t).actinic > 0) for (const k of [0.27, 0.73]) add('reeflight', VIEW.left + W * k, VIEW.frameTop - 4 * R, 41, {});
     if (t.heaterId) {
       const x = VIEW.left + 16 * R;
-      add('heater', x, VIEW.surface - 6 * R, 3, { tint });
-      this.heaterGlow = s.add.rectangle(x, VIEW.surface + 62 * R, 3 * R, 78 * R, 0xff7a2a, 0).setDepth(3.1).setBlendMode(Phaser.BlendModes.ADD);
+      const top = VIEW.surface - 6 * R;
+      const long = kitSize('heater')[1];
+      add('heater', x, top, 3, { tint });
+      this.heaterGlow = s.add.rectangle(x, top + long * 0.62, 3 * R, long * 0.5, 0xff7a2a, 0).setDepth(3.1).setBlendMode(Phaser.BlendModes.ADD);
     }
   }
 
@@ -537,8 +556,8 @@ export class TankRenderer {
     const pool = this.encl!.pool;
     if (pool) {
       // Internal filter in the back corner of the pool, and a short heater.
-      this.kitImages.push(addKit(s, 'internal', VIEW.right - 19 * R, pool.y + 4 * R, 3, { tint: 0x9fb2ae, height: 104 }));
-      if (t.heaterId) this.kitImages.push(addKit(s, 'heater', pool.left + 30 * R, pool.y - 2 * R, 3, { tint: 0x9fb2ae, height: 140 }));
+      this.addKitImage(addKit(s, 'internal', VIEW.right - 19 * R, pool.y + 4 * R, 3, { tint: 0x9fb2ae, height: 104 }));
+      if (t.heaterId) this.addKitImage(addKit(s, 'heater', pool.left + 30 * R, pool.y - 2 * R, 3, { tint: 0x9fb2ae, height: 140 }));
     }
     this.kit?.destroy();
     this.lampCone?.destroy();
@@ -553,7 +572,7 @@ export class TankRenderer {
     if (tr.heatLamp !== null) {
       // Basking lamp: a ceramic dome resting on the mesh, with the bulb glowing through.
       const lx = VIEW.left + W * 0.24;
-      this.kitImages.push(addKit(s, 'dome', lx, lidY - 27 * R, 41.05));
+      this.addKitImage(addKit(s, 'dome', lx, lidY + 4 * R - kitSize('dome')[1], 41.05));
       const cone = ensureLampCone(s, 150 * R, VIEW.floor - VIEW.frameTop);
       this.lampCone = s.add.image(lx, VIEW.frameTop, cone).setOrigin(0.5, 0).setDepth(2).setBlendMode(Phaser.BlendModes.ADD);
       this.baskGlow = s.add.image(lx, this.baseYAt(1, lx), glowTexture(s)).setDisplaySize(170 * R, 44 * R).setTint(0xffa850).setAlpha(0).setDepth(4.4).setBlendMode(Phaser.BlendModes.ADD);
@@ -660,8 +679,24 @@ export class TankRenderer {
   // -------------------------------------------------------------------------
   // Decor
 
+  /** What sort of place this tank is, which decides the pictures that suit it. */
+  private get setting(): Setting {
+    const t = this.tank;
+    if (t.habitat) return t.habitat === 'terrarium' ? 'dry' : 'humid';
+    return t.waterType === 'marine' ? 'marine' : 'fresh';
+  }
+
+  /** How many shapes a decor item can take in this tank. */
+  looks(defId: string): number {
+    return lookCount(defId, this.setting);
+  }
+
+  private decorArt(item: { defId: string; look?: number }): string | undefined {
+    return decorTexture(this.scene, item.defId, item.look, this.setting);
+  }
+
   private signature(): string {
-    return JSON.stringify(this.tank.decor.map((d) => [d.uid,d.defId,d.flip, d.x, d.layer, Math.round(d.health * 10), Math.round((d.size ?? 1) * 20), Math.round((d.bleach ?? 0) * 8)]));
+    return JSON.stringify(this.tank.decor.map((d) => [d.uid,d.defId,d.look,d.flip, d.x, d.layer, Math.round(d.health * 10), Math.round((d.size ?? 1) * 20), Math.round((d.bleach ?? 0) * 8)]));
   }
 
   /** Base line for decor at canvas x in a layer, following the substrate contour. */
@@ -713,7 +748,7 @@ export class TankRenderer {
         corals.push(item);
         continue;
       }
-      const key=decorTexture(this.scene,item.defId);
+      const key=this.decorArt(item);
       if(key){
         const plant=def.kind==='plant'?buildPlant(def, scale, hashUid(item.uid), item.health,item.size??1):null;
         const {w,h}=this.decorBounds(item);
@@ -783,7 +818,7 @@ export class TankRenderer {
 
   private addCoralView(item: DecorItem, scale: number): void {
     const def = getDecor(item.defId);
-    const photo=decorTexture(this.scene,item.defId);
+    const photo=this.decorArt(item);
     if(photo){
       const spot=this.coralSpot(item), size=aquascapeScale(item.defId,scale,item.size);
       const ext=this.coralLook(item,scale).ext;
@@ -809,7 +844,7 @@ export class TankRenderer {
   /** Shows a translucent preview of a decor item; null clears it. */
   setGhost(spec: GhostSpec | null): void {
     this.ghost = spec;
-    const key = spec ? `${spec.defId}|${spec.size.toFixed(2)}` : '';
+    const key = spec ? `${spec.defId}|${spec.look ?? 0}|${spec.size.toFixed(2)}` : '';
     if (key === this.ghostKey) return;
     this.ghostKey = key;
     this.ghostImage?.destroy();
@@ -818,7 +853,7 @@ export class TankRenderer {
     if (!spec) return;
     const def = getDecor(spec.defId);
     const scale = decorScale(this.tank);
-    const photo=decorTexture(this.scene,spec.defId);
+    const photo=this.decorArt(spec);
     if(photo){
       const {w,h}=this.decorBounds(spec);
       this.ghostImage=this.scene.add.image(0,0,photo).setOrigin(.5,1).setDepth(27).setDisplaySize(w,h);
@@ -835,7 +870,7 @@ export class TankRenderer {
   }
 
   /** Canvas-space box of a decor item (for edit highlights). */
-  decorBounds(item: { defId: string; x: number; layer: number; size?: number; uid?: string }): { x: number; y: number; w: number; h: number } {
+  decorBounds(item: { defId: string; x: number; layer: number; size?: number; uid?: string; look?: number }): { x: number; y: number; w: number; h: number } {
     const def = getDecor(item.defId);
     if (def.kind === 'coral') {
       const v = item.uid ? this.decorViews.find((d) => d.item.uid === item.uid)?.coral : undefined;
@@ -846,9 +881,9 @@ export class TankRenderer {
       return { x: spot.x - w / 2, y: spot.y - h, w, h };
     }
     const scale = decorScale(this.tank);
-    if(decorTexture(this.scene,item.defId)){
+    if(this.decorArt(item)){
       const x=decorX(item.x),y=this.baseYAt(item.layer,x)+4;
-      const size=aquascapeScale(item.defId,scale*(this.encl?1:LAYER_SCALE[item.layer]??1),item.size);
+      const size=aquascapeScale(item.defId,scale*(this.encl?1:LAYER_SCALE[item.layer]??1),item.size,item.look,this.setting);
       const h=Math.min(y-this.plantSurface(x)-4,size.h);
       const w=Math.min(size.w,2*Math.min(x-VIEW.left,VIEW.right-x)+size.w*0.58);
       return {x:x-w/2,y:y-h,w,h};
@@ -1315,8 +1350,8 @@ export class TankRenderer {
     this.baskGlow?.setAlpha(0.5 * lit * flicker);
     this.uvbGlow?.setAlpha(0.5 * lit);
     if (this.dishGfx) {
-      const x = VIEW.left + W * 0.8;
-      const key = `${Math.round(tr.dish * 5)}|${Math.round(this.baseYAt(2, x))}`;
+      const x = VIEW.left + W * this.dishSpot(t);
+      const key = `${Math.round(tr.dish * 5)}|${Math.round(x)}|${Math.round(this.baseYAt(2, x))}`;
       if (key !== this.dishKey) {
         this.dishKey = key;
         this.drawDish(this.dishGfx, x, this.baseYAt(2, x) + RES, tr.dish);
@@ -1350,18 +1385,29 @@ export class TankRenderer {
     }
   }
 
+  /** The dish stands where it is not in front of (or behind) a hide or a plant, if there is such a place. */
+  private dishSpot(t: TankState): number {
+    const clear = (x: number) => t.decor.every((d) => d.layer === 0 || Math.abs(d.x - x) > 0.11);
+    return [0.8, 0.88, 0.7, 0.6, 0.4, 0.26, 0.14].find(clear) ?? 0.8;
+  }
+
   /** A shallow stone water dish: clear when fresh, browner and lower as it fouls. */
   private drawDish(g: Phaser.GameObjects.Graphics, x: number, y: number, fresh: number): void {
     const R = RES;
     g.clear();
-    const [, bh] = KIT_SIZE.bowl;
-    this.bowl ??= addKit(this.scene, 'bowl', x, y - bh + 2 * R, 20.9);
-    this.bowl.setPosition(x, y - bh + 2 * R);
+    const [bw, bh] = kitSize('bowl');
+    const top = y - bh + 2 * R;
+    this.bowl ??= addKit(this.scene, 'bowl', x, top, 20.9);
+    this.bowl?.setPosition(x, top);
     const water = fresh > 0.4 ? 0x6aa8c0 : fresh > 0.2 ? 0x7a8a6a : 0x6a5a3a;
     const level = 0.6 + Math.min(1, fresh) * 0.4;
-    const wy = y - bh * 0.6 + 2 * R + (1 - level) * 5 * R;
-    g.fillStyle(water, 0.82).fillEllipse(x, wy, 43 * R * level, 6.4 * R * level);
-    g.fillStyle(0xffffff, fresh > 0.4 ? 0.42 : 0.12).fillEllipse(x - 8 * R, wy - R, 13 * R, 1.6 * R);
+    // The opening is a wider ellipse in the photograph, which is seen from slightly above.
+    const deep = bh / bw > 0.45;
+    const wy = deep ? top + bh * 0.36 + (1 - level) * 3 * R : y - bh * 0.6 + 2 * R + (1 - level) * 5 * R;
+    const ww = deep ? bw * 0.76 * level : 43 * R * level;
+    const wh = deep ? bh * 0.4 * level : 6.4 * R * level;
+    g.fillStyle(water, deep ? (fresh > 0.4 ? 0.45 : 0.78) : 0.82).fillEllipse(x, wy, ww, wh);
+    g.fillStyle(0xffffff, fresh > 0.4 ? 0.34 : 0.12).fillEllipse(x - 8 * R, wy - R, 13 * R, 1.6 * R);
   }
 
   /** The water surface; `pool` limits it to a paludarium's pool (no air gap shading above). */

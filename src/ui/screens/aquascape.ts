@@ -4,6 +4,7 @@
  * and plants appear as a translucent ghost that can be positioned, and
  * Cancel restores the tank exactly.
  */
+import { nextLook } from '../../sim/decorLook';
 import { coverPercent } from '../../sim/habitat';
 import type Phaser from 'phaser';
 import type { GameController } from '../../game/GameController';
@@ -38,6 +39,8 @@ interface Placing {
   source: 'buy' | 'storage-decor' | 'storage-plant' | 'move';
   potUid?: string;
   moveUid?: string;
+  /** The shape it will have, when it already has one (moving). */
+  look?: number;
 }
 
 const NEW_PLANT_SIZE = 0.6;
@@ -137,7 +140,7 @@ export class AquascapeScreen implements Screen {
       const d = this.tank.decor.find((x) => x.uid === this.press!.uid);
       if (!d) return;
       this.press.dragged = true;
-      this.startPlace({ defId: d.defId, x: d.x, layer: d.layer, size: d.size, source: 'move', moveUid: d.uid });
+      this.startPlace({ defId: d.defId, x: d.x, layer: d.layer, size: d.size, look: d.look, source: 'move', moveUid: d.uid });
     }
   }
 
@@ -282,7 +285,7 @@ export class AquascapeScreen implements Screen {
   private onBrowse(): void {
     if (this.mode === 'main') {
       const p = this.browsePreview();
-      this.renderer.setGhost(p ? { defId: p.defId, x: p.x, layer: p.layer, size: p.size } : null);
+      this.renderer.setGhost(p ? this.ghostOf(p) : null);
       const fp = this.floatPreviews[this.menu.index] ?? null;
       this.renderer.setFloatingPreview(fp);
       this.setHint(p ? 'Preview shown in the tank. Confirm to position it.' : fp ? 'Preview shown on the surface.' : undefined);
@@ -344,6 +347,11 @@ export class AquascapeScreen implements Screen {
 
   // -------------------------------------------------------------------------
   // Placement
+
+  /** The preview shows the very shape that will be placed. */
+  private ghostOf(p: Placing) {
+    return { defId: p.defId, x: p.x, layer: p.layer, size: p.size, look: p.look ?? nextLook(this.tank.decor, p.defId) };
+  }
 
   private startPlace(p: Placing): void {
     if (p.source !== 'move' && this.tank.decor.length >= MAX_DECOR) {
@@ -416,8 +424,9 @@ export class AquascapeScreen implements Screen {
     if (!d) return;
     const def = getDecor(d.defId);
     const items: MenuItem[] = [
-      { label: 'Move', action: () => { this.c.ui.remove(scr); this.startPlace({ defId: d.defId, x: d.x, layer: d.layer, size: d.size, source: 'move', moveUid: d.uid }); } },
+      { label: 'Move', action: () => { this.c.ui.remove(scr); this.startPlace({ defId: d.defId, x: d.x, layer: d.layer, size: d.size, look: d.look, source: 'move', moveUid: d.uid }); } },
     ];
+    if (this.renderer.looks(d.defId) > 1) items.push({ label: 'Change its shape', hint: 'Swap this one for a different-looking specimen. Free, and only its looks change.', action: () => { d.look = (d.look ?? 0) + 1; this.c.ui.remove(scr); this.refreshInfo(); } });
     if (def.kind === 'plant') items.push({ label: 'Cuttings and trimming', action: () => { this.c.ui.remove(scr); openPlantActions(this.c, t, d.uid, () => this.refreshInfo()); } });
     if (def.kind === 'coral') items.push({ label: 'Coral details and fragging', action: () => { this.c.ui.remove(scr); openCoral(this.c, t.id, d.uid, () => this.refreshInfo()); } });
     items.push(
@@ -497,7 +506,7 @@ export class AquascapeScreen implements Screen {
     g.clear();
     if (this.mode === 'place' && this.placing) {
       const p = this.placing;
-      this.renderer.setGhost({ defId: p.defId, x: p.x, layer: p.layer, size: p.size });
+      this.renderer.setGhost(this.ghostOf(p));
       this.el.classList.toggle('ghost-right', p.x > 0.5);
       // Short phone screens in landscape get the short version so the buttons stay visible.
       const short = document.body.classList.contains('compact') && document.body.classList.contains('landscape');

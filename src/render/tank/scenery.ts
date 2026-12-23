@@ -12,19 +12,22 @@ import { getDecor } from '../../data/catalog';
 import type { TankState } from '../../sim/types';
 import { load } from '../observe/plates';
 import thicketTall from './art/thicket_tall.webp';
-import thicketLow from './art/thicket_low.webp';
 import frontLeft from './art/front_left.webp';
 import frontRight from './art/front_right.webp';
-import raft from './art/raft.webp';
+import thicketGreen from './art/thicket_green.webp';
+import thicketMixed from './art/thicket_mixed.webp';
+import carpet from './art/carpet.webp';
 import reefLeft from './art/reef_left.webp';
 import reefRight from './art/reef_right.webp';
 import wallJungle from './art/wall_jungle.webp';
 import wallDesert from './art/wall_desert.webp';
 import wallCork from './art/wall_cork.webp';
+import wallMoss from './art/wall_moss.webp';
+import wallSandstone from './art/wall_sandstone.webp';
 
-const FILES = { thicketTall, thicketLow, frontLeft, frontRight, raft, reefLeft, reefRight } as const;
+const FILES = { thicketTall, frontLeft, frontRight, thicketGreen, thicketMixed, carpet, reefLeft, reefRight } as const;
 export type SceneryArt = keyof typeof FILES;
-export const WALLS: Record<string, string> = { jungle_wall: wallJungle, desert_wall: wallDesert, cork_wall: wallCork };
+export const WALLS: Record<string, string> = { jungle_wall: wallJungle, desert_wall: wallDesert, cork_wall: wallCork, moss_wall: wallMoss, sandstone_wall: wallSandstone };
 
 const textureKey = (name: string) => `scenery:${name}`;
 
@@ -97,7 +100,7 @@ export class Scenery {
   /** Hidden while aquascaping, so the player sees exactly what they place. */
   frontVisible = true;
 
-  constructor(private scene: Phaser.Scene, private view: SceneryView, private seed: number, private marine = false) {
+  constructor(private scene: Phaser.Scene, private view: SceneryView, private seed: number, private marine = false, private planted = true) {
     if (marine) this.buildReef();
     else this.build();
   }
@@ -117,11 +120,17 @@ export class Scenery {
     const base = floor + (bottom - floor) * 0.1;
     const f = this.seed % 2 === 0;
     const at = (t: number) => left + w * (f ? t : 1 - t);
-    // Back row: tall stems at the sides first, then a low thicket filling in toward the middle.
-    this.add(this.back, 'thicketLow', at(0.8), base, h * 0.86, !f, 0.7, 0.05, 0.4, 0.92);
-    this.add(this.back, 'thicketTall', at(0.13), base, h * 0.98, f, 0.72, 0.16, 0.5, 0.86);
-    this.add(this.back, 'thicketLow', at(0.36), base, h * 0.62, f, 0.68, 0.34, 0.7, 0.8);
-    this.add(this.back, 'thicketTall', at(0.6), base, h * 0.7, !f, 0.66, 0.55, 0.95, 0.62);
+    // Back row: a hedge along the whole tank, taller stems at the sides, then red stems among the green.
+    this.add(this.back, 'thicketGreen', at(0.44), base, h * 0.6, !f, 0.7, 0.05, 0.4, 0.95);
+    this.add(this.back, 'thicketTall', at(0.1), base, h * 0.98, f, 0.68, 0.16, 0.5, 0.8);
+    this.add(this.back, 'thicketMixed', at(0.6), base, h * 0.74, f, 0.66, 0.34, 0.75, 0.85);
+    // Low grass creeping along the back of the bed. Hidden with the front leaves while aquascaping.
+    if (this.planted) {
+      const edge = floor + (bottom - floor) * 0.2;
+      this.add(this.front, 'carpet', at(0.3), edge, h * 0.13, f, 4.4, 0.3, 0.6, 0.95);
+      this.add(this.front, 'carpet', at(0.52), edge + 3, h * 0.1, !f, 4.41, 0.45, 0.75, 0.95);
+      this.add(this.front, 'carpet', at(0.86), edge, h * 0.12, !f, 4.4, 0.55, 0.85, 0.95);
+    }
     // Leaves almost touching the glass, thrown out of focus.
     this.add(this.front, 'frontLeft', left, bottom + 2, h * 0.36, false, 27.2, 0.22, 0.6, 0.96, 0);
     this.add(this.front, 'frontRight', right, bottom + 2, h * 0.46, false, 27.2, 0.42, 0.8, 0.96, 1);

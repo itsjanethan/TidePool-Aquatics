@@ -169,11 +169,11 @@ export class OverworldTank {
     const { x, y, w, h } = this.rect;
     const tr = terraOf(tank);
     const night = !tank.lightOn;
-    const wallCol: Record<string, string> = { cork_wall: '#4e3a2a', desert_wall: '#b4875a', jungle_wall: '#2e4a26' };
+    const wallCol: Record<string, string> = { cork_wall: '#4e3a2a', desert_wall: '#b4875a', jungle_wall: '#2e4a26', moss_wall: '#3a5a2a', sandstone_wall: '#a5673f' };
     let wall = wallCol[tank.backgroundId] ?? '#3a4048';
     if (night) wall = mix(wall, '#0a0c18', 0.6);
     g.fillStyle(hexToInt(wall), 1).fillRect(x, y, w, h);
-    if (tank.backgroundId === 'jungle_wall') for (let i = 0; i < w; i += 3) g.fillStyle(hexToInt(mix('#4a7a34', wall, night ? 0.6 : 0)), 1).fillRect(x + i, y + ((i * 7) % 5), 2, 2);
+    if (tank.backgroundId === 'jungle_wall' || tank.backgroundId === 'moss_wall') for (let i = 0; i < w; i += 3) g.fillStyle(hexToInt(mix('#4a7a34', wall, night ? 0.6 : 0)), 1).fillRect(x + i, y + ((i * 7) % 5), 2, 2);
     const sub = getSubstrate(tank.substrateId);
     const soil = hexToInt(mix(sub.colourB, '#000000', night ? 0.5 : 0));
     const pal = isPaludarium(tank);

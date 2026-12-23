@@ -1,16 +1,53 @@
 /**
- * Aquarium equipment painted as smooth, lit objects: heater, filters, lily
- * pipe, wavemaker, reef light, water bowl, basking dome. Each is painted once
- * into a texture at twice its display size.
+ * Aquarium equipment: heater, filters, lily pipe, wavemaker, skimmer, reef
+ * light, water bowl, basking dome. Photographs are used once `prepareKit` has
+ * loaded them; until then (or if they are missing) each part is painted as a
+ * smooth, lit object at twice its display size.
  */
 import type Phaser from 'phaser';
 import { Rng } from '../../core/rng';
+import { load } from '../observe/plates';
+import kitSheet from './art/kit.webp';
 
 type Ctx = CanvasRenderingContext2D;
-export type KitPart = 'heater' | 'internal' | 'sponge' | 'hangon' | 'intake' | 'wavemaker' | 'reeflight' | 'bowl' | 'dome';
+type PaintedPart = 'heater' | 'internal' | 'sponge' | 'hangon' | 'intake' | 'wavemaker' | 'reeflight' | 'bowl' | 'dome';
+/** Parts that exist only as photographs: nothing is drawn if the sheet is missing. */
+type PhotoOnlyPart = 'lily' | 'skimmer';
+export type KitPart = PaintedPart | PhotoOnlyPart;
 
-/** Display size in tank canvas pixels. */
-export const KIT_SIZE: Record<KitPart, [number, number]> = {
+interface Photo {
+  cut: [number, number, number, number];
+  size: [number, number];
+}
+/** Where each part sits on the sheet, and its display size in tank canvas pixels. */
+const PHOTOS: Partial<Record<KitPart, Photo>> & Record<PhotoOnlyPart, Photo> = {
+  heater: { cut: [107, 13, 74, 358], size: [42, 203] },
+  internal: { cut: [350, 17, 164, 350], size: [66, 141] },
+  sponge: { cut: [623, 13, 194, 358], size: [66, 122] },
+  lily: { cut: [911, 14, 193, 355], size: [58, 107] },
+  wavemaker: { cut: [12, 428, 262, 295], size: [66, 74] },
+  skimmer: { cut: [326, 398, 211, 356], size: [94, 159] },
+  bowl: { cut: [588, 502, 265, 147], size: [106, 59] },
+  dome: { cut: [876, 427, 264, 297], size: [80, 90] },
+};
+let sheet: HTMLImageElement | null = null;
+
+/** Loads the equipment photographs. Resolves to whether they are there. */
+export async function prepareKit(): Promise<boolean> {
+  try {
+    sheet ??= await load(kitSheet);
+  } catch {
+    /* The painted parts stay. */
+  }
+  return !!sheet;
+}
+
+const photoOf = (part: KitPart): Photo | null => (sheet ? (PHOTOS[part] ?? null) : null);
+
+/** A part's display size, in tank canvas pixels. */
+export const kitSize = (part: KitPart): [number, number] => photoOf(part)?.size ?? PAINTED_SIZE[part as PaintedPart] ?? [0, 0];
+
+const PAINTED_SIZE: Record<PaintedPart, [number, number]> = {
   heater: [22, 236], internal: [58, 150], sponge: [54, 96], hangon: [96, 52], intake: [26, 330], wavemaker: [58, 58], reeflight: [250, 20], bowl: [104, 34], dome: [84, 62],
 };
 
@@ -36,7 +73,7 @@ function round(c: Ctx, x: number, y: number, w: number, h: number, r: number): v
 
 const BLACK: [number, number, number] = [38, 42, 48];
 
-const PAINT: Record<KitPart, (c: Ctx, w: number, h: number) => void> = {
+const PAINT: Record<PaintedPart, (c: Ctx, w: number, h: number) => void> = {
   heater(c, w, h) {
     const cap = h * 0.13;
     round(c, 3, cap * 0.9, w - 6, h - cap, (w - 6) / 2);
@@ -256,27 +293,44 @@ const PAINT: Record<KitPart, (c: Ctx, w: number, h: number) => void> = {
   },
 };
 
-export function kitTexture(scene: Phaser.Scene, part: KitPart): string {
+export function kitTexture(scene: Phaser.Scene, part: KitPart): string | null {
+  const photo = photoOf(part);
+  if (photo) {
+    const key = `kit:photo:${part}`;
+    if (scene.textures.exists(key)) return key;
+    const [x, y, w, h] = photo.cut;
+    const tex = scene.textures.createCanvas(key, w, h)!;
+    tex.getContext().drawImage(sheet!, x, y, w, h, 0, 0, w, h);
+    tex.refresh();
+    tex.setFilter(0);
+    return key;
+  }
+  const paint = PAINT[part as PaintedPart];
+  if (!paint) return null;
   const key = `kit:${part}`;
   if (scene.textures.exists(key)) return key;
-  const [w, h] = KIT_SIZE[part];
+  const [w, h] = kitSize(part);
   const S = 2;
   const tex = scene.textures.createCanvas(key, w * S, h * S)!;
   const c = tex.getContext();
   c.scale(S, S);
-  PAINT[part](c, w, h);
+  paint(c, w, h);
   tex.refresh();
   tex.setFilter(0);
   return key;
 }
 
-/** Adds a piece of equipment. (x, y) is its top centre. */
-export function addKit(scene: Phaser.Scene, part: KitPart, x: number, y: number, depth: number, opts: { flip?: boolean; height?: number; tint?: number } = {}): Phaser.GameObjects.Image {
-  const [w, h] = KIT_SIZE[part];
+/** Adds a piece of equipment, or nothing if there is no picture of it. (x, y) is its top centre. */
+export function addKit(scene: Phaser.Scene, part: KitPart, x: number, y: number, depth: number, opts: { flip?: boolean; height?: number; tint?: number } = {}): Phaser.GameObjects.Image | null {
+  const key = kitTexture(scene, part);
+  if (!key) return null;
+  const [w, h] = kitSize(part);
+  const height = opts.height ?? h;
   return scene.add
-    .image(x, y, kitTexture(scene, part))
+    .image(x, y, key)
     .setOrigin(0.5, 0)
-    .setDisplaySize(w, opts.height ?? h)
+    // A photograph keeps its proportions; painted tubes stretch to fit.
+    .setDisplaySize(photoOf(part) ? (w * height) / h : w, height)
     .setFlipX(!!opts.flip)
     .setDepth(depth)
     .setTint(opts.tint ?? 0xffffff);

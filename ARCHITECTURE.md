@@ -33,6 +33,7 @@ Dependency direction: `data <- sim <- (render, ui) <- game`. `sim` must never im
 | `sim/fish.ts` | FishSystem: creation, hunger, eating, growth, health, death, value |
 | `sim/compat.ts` | Compatibility, stocking capacity, stress targets, suitability checks for advice |
 | `sim/aquascape.ts` | AquascapeSystem: cover, caves, provided habitat tags, layout and beauty scores |
+| `sim/decorLook.ts` | Which shape a placed plant, rock or piece of wood has, alternating within each kind |
 | `sim/tank.ts` | TankSimulation tick plus all player tank actions (feed, maintenance, equipment, decor) |
 | `sim/customers.ts` | CustomerSystem and CustomerAI: spawning, pathing, browsing, reservations, queueing, advice, problems, sales, haggling |
 | `sim/pathfinding.ts` | Grid BFS |
@@ -215,5 +216,5 @@ Two simulation levels still apply: the persistent fish, plants and floating cove
 | `src/render/swim.ts`, `strip.ts`, `gait.ts` | Body bending, the mesh it is drawn with, and how each species carries itself. |
 | `src/render/tank/` | Everything drawn in a tank that is not alive: backdrop, scenery layers, plants, surface, equipment, glass. |
 
-The cut-out scenery in `src/render/tank/art/` is generated from existing art by `scripts/art/make_layers.py`.
+The cut-out scenery in `src/render/tank/art/` is generated: `scripts/art/import_sheets.py` prepares the 0.8.1 picture set (thickets, front leaves, floating plants, equipment, cork, moss and sandstone walls, and the second decoration sheets `flora2` and `scape2`), and `scripts/art/make_layers.py` cuts the rest from existing art. Decoration shapes are listed in `cutouts` and `alternatives` in `render/art/aquariumArt.ts`; an alternative can be limited to the settings it suits, so mossy rock never appears in a marine or desert tank.
 

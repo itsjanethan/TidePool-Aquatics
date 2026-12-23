@@ -2,13 +2,14 @@
 
     python3 scripts/art/make_layers.py
 
-Reads src/render/observe/textures/planted.webp and biomes.webp and writes
-src/render/tank/art/*.webp. Needs Pillow, numpy and scipy. Re-run only when the source
+Reads planted.webp and biomes.webp in src/render/observe and writes thicket_tall,
+reef_left, reef_right, wall_jungle and wall_desert in src/render/tank/art. The other
+layers there come from import_sheets.py. Needs Pillow, numpy and scipy. Re-run only when the source
 art changes; the results are committed.
 """
 from pathlib import Path
 import numpy as np
-from PIL import Image, ImageDraw, ImageFilter
+from PIL import Image, ImageFilter
 from scipy import ndimage
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -58,7 +59,7 @@ def crop(x0, y0, x1, y1):
     return planted[y0:y1, x0:x1].copy()
 
 
-# --- Distant planting: the stems at the left and the thicket at the right -----
+# --- Distant planting: the tall stems at the left ----------------------------
 def distant(name, box, fade_left, fade_right, base, clear):
     """`clear` is a line (xs, ys): anything above it (driftwood, hanging roots) is left out."""
     c = crop(*box)
@@ -77,40 +78,6 @@ def distant(name, box, fade_left, fade_right, base, clear):
 
 
 distant('thicket_tall', (232, 40, 640, 520), 120, 60, 60, ([0, 60, 200, 330, 408], [285, 232, 122, 26, 0]))
-distant('thicket_low', (1000, 170, 1672, 716), 60, 90, 46, ([0, 300, 420, 440, 672], [150, 104, 60, 0, 0]))
-
-# --- Foreground framing leaves, already out of focus in the concept -----------
-c = crop(1196, 566, 1672, 941)
-h, w = c.shape[:2]
-r, g, b = c[..., 0], c[..., 1], c[..., 2]
-green = smooth(0.0, 0.10, g - r * 1.02) * smooth(0.0, 0.05, g - b)
-dark = smooth(0.62, 0.40, r)
-a = np.clip(green * 1.15, 0, 1) * dark
-# Keep only the big blurred leaves: below a line that rises to the right.
-yy, xx = np.mgrid[0:h, 0:w]
-line = np.interp(xx, [0, 40, 230, 336, 352, 420, w], [300, 262, 214, 196, 66, 8, 0])
-a *= smooth(-6, 26, yy - line)
-solid = Image.fromarray((np.clip(a, 0, 1) * 255).astype(np.uint8)).filter(ImageFilter.MaxFilter(5)).filter(ImageFilter.GaussianBlur(3))
-save('front_right', c * np.array([0.8, 0.86, 0.8]), np.asarray(solid).astype(np.float32) / 255)
-
-c = crop(0, 650, 400, 941)
-h, w = c.shape[:2]
-poly = Image.new('L', (w * 2, h * 2))
-d = ImageDraw.Draw(poly)
-pts = [(-10, 40), (40, 20), (110, 24), (190, 86), (246, 150), (256, 214), (240, 226), (206, 176), (150, 148), (120, 168), (176, 214), (206, 262), (250, 246), (320, 250), (380, 288), (396, 300), (-10, 300)]
-d.polygon([(x * 2, y * 2) for x, y in pts], fill=255)
-m = poly.resize((w, h)).filter(ImageFilter.GaussianBlur(7))
-save('front_left', c * np.array([0.82, 0.88, 0.82]), np.asarray(m).astype(np.float32) / 255)
-
-# --- A real floating raft with roots ------------------------------------------
-c = crop(924, 0, 1668, 250)
-h, w = c.shape[:2]
-a = plant_key(c, 0.05, 0.2)
-yy, xx = np.mgrid[0:h, 0:w]
-a *= smooth(0, 34, xx) * smooth(0, 60, w - xx) * smooth(0, 70, h - yy)
-# Stems of the plants behind reach up at the far right: drop them below the roots.
-a *= 1 - smooth(1.0, 1.25, xx / w * 0.9 + yy / h * 0.45)
-save('raft', c, a)
 
 # --- Enclosure walls ----------------------------------------------------------
 biomes = Image.open(SRC / 'biomes.webp').convert('RGB')
@@ -127,8 +94,6 @@ def wall(name, box, size, tone=(1, 1, 1), blur=0.6):
 
 wall('wall_jungle', (2, bh + 2, bw - 2, bh * 2 - 46), (1356, 822), (1.18, 1.2, 1.12))
 wall('wall_desert', (bw + 2, bh + 2, bw * 2 - 2, bh * 2 - 46), (1356, 822))
-# Cork: the bark blocks in the middle of the rainforest wall, warmed and lit.
-wall('wall_cork', (236, bh + 118, 620, bh + 352), (1356, 822), (2.7, 2.25, 1.95), 1.6)
 
 # --- Reef flanks: coral and rock in front of deep blue water -------------------
 reef = np.asarray(biomes.crop((bw, 0, bw * 2, bh))).astype(np.float32) / 255
